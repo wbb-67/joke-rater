@@ -1,0 +1,227 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Joke Rater</title>
+<!--
+ONE-TIME SETUP FOR SHARED JOKES (Supabase, free tier). Run this in the Supabase SQL editor,
+then paste the Project URL and anon public key into CFG near the top of the script.
+
+create table jokes (id uuid primary key default gen_random_uuid(), text text not null check (char_length(text) between 3 and 400), uid text not null, created_at timestamptz default now());
+create table votes (uid text not null, joke_id uuid not null references jokes(id) on delete cascade, v int not null check (v in (0,1)), primary key (uid, joke_id));
+alter table jokes enable row level security;
+alter table votes enable row level security;
+create policy "read jokes" on jokes for select using (true);
+create policy "post jokes" on jokes for insert with check (true);
+create policy "read votes" on votes for select using (true);
+create policy "cast votes" on votes for insert with check (true);
+create policy "change votes" on votes for update using (true) with check (true);
+-->
+
+<style>
+:root{--bg:#fff4ea;--surface:#fff;--ink:#3a1208;--muted:#8a5a48;--orange:#ff8a1f;--red:#e5321b;--grad:linear-gradient(135deg,#ff9a2e,#e5321b);--line:#f6d9c4;--shadow:0 10px 26px rgba(229,50,27,.18);
+box-sizing:border-box;padding-top:env(safe-area-inset-top,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#1d0b06;--surface:#2c120a;--ink:#ffeede;--muted:#d09a80;--line:#4a2316;--shadow:0 10px 26px rgba(0,0,0,.5)}}
+:root[data-theme="dark"]{--bg:#1d0b06;--surface:#2c120a;--ink:#ffeede;--muted:#d09a80;--line:#4a2316;--shadow:0 10px 26px rgba(0,0,0,.5)}
+*{box-sizing:border-box}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:"Trebuchet MS","Segoe UI",system-ui,sans-serif;overflow:hidden}
+#app{height:100%;display:flex;flex-direction:column}
+header{background:var(--grad);color:#fff;text-align:center;height:44px;line-height:44px;flex:none;font-weight:900;font-size:18px;letter-spacing:.5px}
+main{flex:1;overflow-y:auto;max-width:520px;width:100%;margin:0 auto;padding:16px 14px 20px}
+/* bottom nav: 14px tall */
+nav{display:flex;height:44px;flex:none;background:var(--grad);box-sizing:content-box;padding-bottom:env(safe-area-inset-bottom,0px)}
+nav button{flex:1;height:44px;border:0;margin:0;padding:0;background:transparent;color:#fff;font:800 14px/44px "Trebuchet MS","Segoe UI",system-ui,sans-serif;letter-spacing:.8px;text-transform:uppercase;cursor:pointer;opacity:.85}
+nav button.on{background:rgba(90,10,0,.55);box-shadow:inset 0 2px 4px rgba(0,0,0,.55);opacity:1;transform:translateY(1px)}
+/* comedian */
+textarea{width:100%;min-height:42vh;border:2px solid var(--line);background:var(--surface);color:var(--ink);border-radius:18px;padding:16px;font:600 20px/1.35 "Trebuchet MS","Segoe UI",system-ui,sans-serif;resize:none;outline:none}
+textarea:focus{border-color:var(--orange)}
+.wrap{position:relative}
+#jt{border:0;background:transparent;text-align:center;font-size:24px;padding:calc(21vh - 14px) 8px 16px;caret-color:var(--red);min-height:42vh}
+#jt.e{caret-color:transparent}
+.cur{position:absolute;left:50%;top:calc(21vh - 14px);width:3px;height:32px;margin-left:-1px;background:var(--red);border-radius:2px;animation:bl 1s steps(1) infinite;pointer-events:none}
+.cur.hide{display:none}
+@keyframes bl{50%{opacity:0}}
+.go{display:block;width:100%;margin-top:10px;background:var(--grad);color:#fff;border:0;padding:14px;border-radius:999px;font:800 16px "Trebuchet MS","Segoe UI",system-ui,sans-serif;cursor:pointer;box-shadow:var(--shadow)}
+.go:disabled{opacity:.5}
+h2{font-size:14px;letter-spacing:1px;text-transform:uppercase;color:var(--muted);margin:24px 0 10px}
+.row{background:var(--surface);border:2px solid var(--line);border-radius:16px;padding:14px;margin-bottom:10px}
+.row .t{white-space:pre-wrap;font-weight:600;line-height:1.35;font-size:15px}
+.bar{height:22px;border-radius:99px;background:#b98b78;overflow:hidden;margin:8px 0 8px}
+.pct{display:flex;justify-content:space-between;font-size:32px;font-weight:900;line-height:1;margin-top:14px}
+.pct span:first-child{color:var(--red)}
+.pct span:last-child{color:var(--muted)}
+.bar i{display:block;height:100%;background:var(--grad)}
+.meta{display:flex;justify-content:space-between;font-size:13px;font-weight:700;color:var(--muted)}
+.none{text-align:center;color:var(--muted);padding:20px}
+/* rater */
+.deck{position:relative;height:min(52vh,380px);margin:4px 0 18px;touch-action:pan-y}
+.card{position:absolute;inset:0;background:var(--surface);border-radius:24px;box-shadow:var(--shadow);border:2px solid var(--line);padding:24px 20px;display:flex;align-items:center;justify-content:center;text-align:center;user-select:none;cursor:grab;will-change:transform}
+.card.back{transform:scale(.94) translateY(14px);opacity:.6;cursor:default}
+.card .txt{font-size:22px;line-height:1.35;font-weight:700;white-space:pre-wrap;overflow:auto;max-height:100%}
+.stamp{position:absolute;top:20px;font-size:28px;font-weight:900;border:4px solid;border-radius:12px;padding:2px 12px;opacity:0}
+.stamp.l{left:16px;color:#8a5a48;border-color:#8a5a48;transform:rotate(-14deg)}
+.stamp.r{right:16px;color:var(--red);border-color:var(--red);transform:rotate(14deg)}
+.btns{display:flex;justify-content:center;gap:34px}
+.btns button{width:72px;height:72px;border-radius:50%;border:0;font-size:32px;cursor:pointer;box-shadow:var(--shadow);background:var(--surface)}
+.btns .no{border:3px solid #b98b78}
+.btns .yes{background:var(--grad)}
+.quick{display:block;margin:22px auto 0;background:none;border:2px solid var(--orange);color:var(--red);padding:10px 22px;border-radius:999px;font:800 14px "Trebuchet MS","Segoe UI",system-ui,sans-serif;cursor:pointer}
+.empty{text-align:center;padding:60px 10px;color:var(--muted);font-size:48px}
+.empty p{font-size:15px;margin:8px 0 0}
+/* quick sheet */
+#foot{flex:none;text-align:center;padding:8px 0 10px;position:relative}
+#foot .quick{display:inline-block;margin:0 5px}
+#foot #tb{position:absolute;right:10px;top:50%;transform:translateY(-50%);margin:0;padding:6px 10px}
+.sheet{position:fixed;inset:0;background:rgba(40,8,0,.55);display:none;align-items:flex-end;justify-content:center;z-index:5}
+.sheet.open{display:flex}
+.sheet .in{background:var(--bg);width:100%;max-width:520px;border-radius:24px 24px 0 0;padding:16px 14px calc(18px + env(safe-area-inset-bottom,0px))}
+.sheet textarea{min-height:120px;font-size:18px}
+.note{background:var(--surface);border:2px dashed var(--orange);border-radius:12px;padding:8px 10px;font-size:12px;color:var(--muted);margin-bottom:10px}
+</style>
+</head>
+<body>
+<div id="app">
+  <header>Joke Rater</header>
+  <main id="main"></main>
+  <div id="foot"></div>
+  <nav><button id="nC">Comedian</button><button id="nR">Rater</button></nav>
+</div>
+<div class="sheet" id="sheet"><div class="in">
+  <textarea id="qt" maxlength="400" placeholder="Your joke…"></textarea>
+  <button class="go" id="qg">Post</button>
+</div></div>
+
+<script>
+(function(){
+"use strict";
+var S={mode:"rater",jokes:[],votes:{},me:"local",db:null,local:false,loaded:false,draft:""};
+var main=document.getElementById("main"),busy=false;
+function $(s){return document.querySelector(s)}
+function esc(t){var d=document.createElement("div");d.textContent=t;return d.innerHTML}
+function myVotes(){return S.votes[S.me]||{}}
+function stats(id){var f=0,n=0;for(var u in S.votes){var v=S.votes[u][id];if(v===1)f++;else if(v===0)n++}return{f:f,n:n,t:f+n}}
+
+var CFG={URL:"",KEY:""}; /* paste your Supabase Project URL and anon key here to share jokes between everyone */
+function ls(k,v){try{if(v===undefined)return localStorage.getItem(k);localStorage.setItem(k,v)}catch(e){return null}}
+function newId(){return (window.crypto&&crypto.randomUUID)?crypto.randomUUID():"u"+Math.random().toString(36).slice(2)+Date.now().toString(36)}
+async function api(method,path,body,extra){
+  var h={apikey:CFG.KEY,Authorization:"Bearer "+CFG.KEY,"Content-Type":"application/json"};
+  if(extra)for(var k in extra)h[k]=extra[k];
+  var r=await fetch(CFG.URL.replace(/\/$/,"")+"/rest/v1/"+path,{method:method,headers:h,body:body});
+  if(!r.ok)throw new Error("api "+r.status);
+  var t=await r.text();return t?JSON.parse(t):null;
+}
+async function pull(){
+  try{
+    var r=await Promise.all([api("GET","jokes?select=id,text,uid,created_at&order=created_at.desc"),api("GET","votes?select=uid,joke_id,v")]);
+    S.jokes=r[0].map(function(j){return{id:j.id,text:j.text,uid:j.uid,createdAt:Date.parse(j.created_at)}});
+    var v={};r[1].forEach(function(x){(v[x.uid]=v[x.uid]||{})[x.joke_id]=x.v});
+    v[S.me]=Object.assign({},v[S.me]||{},myVotes());
+    S.votes=v;
+  }catch(e){}
+  S.loaded=true;if(!busy&&!typing())render();
+}
+async function init(){
+  S.me=ls("jr_uid")||newId();ls("jr_uid",S.me);
+  S.remote=!!(CFG.URL&&CFG.KEY);
+  if(!S.remote){
+    try{S.jokes=JSON.parse(ls("jr_jokes")||"[]")}catch(e){S.jokes=[]}
+    try{S.votes[S.me]=JSON.parse(ls("jr_votes")||"{}")}catch(e){}
+    S.loaded=true;render();return;
+  }
+  await pull();setInterval(pull,8000);
+}
+function typing(){var a=document.activeElement;return a&&a.tagName==="TEXTAREA"}
+async function castVote(id,v){
+  var mv=Object.assign({},myVotes());mv[id]=v;S.votes[S.me]=mv;
+  if(S.remote){try{await api("POST","votes",JSON.stringify({uid:S.me,joke_id:id,v:v}),{Prefer:"resolution=merge-duplicates,return=minimal"})}catch(e){}}
+  else ls("jr_votes",JSON.stringify(mv));
+}
+async function addJoke(text){
+  if(S.remote){await api("POST","jokes",JSON.stringify({text:text,uid:S.me}),{Prefer:"return=minimal"});await pull()}
+  else{S.jokes.unshift({id:"l"+Date.now(),text:text,uid:S.me,createdAt:Date.now()});ls("jr_jokes",JSON.stringify(S.jokes))}
+}
+
+/* ---- Comedian ---- */
+function viewComedian(){
+  var mine=S.jokes.filter(function(j){return j.uid===S.me});
+  var h='<div class="wrap"><textarea id="jt" maxlength="400" aria-label="Joke">'+esc(S.draft)+'</textarea><div class="cur" id="cur"></div></div><button class="go" id="go">Post</button><h2>History</h2>';
+  if(!mine.length)h+='<div class="none">No jokes yet</div>';
+  mine.forEach(function(j){
+    var s=stats(j.id),f=s.t?Math.round(s.f/s.t*100):0,n=s.t?100-f:0;
+    h+='<div class="row"><div class="t">'+esc(j.text)+'</div>'+
+      '<div class="pct"><span>'+(s.t?f+'%':'—')+'</span><span>'+(s.t?n+'%':'')+'</span></div>'+
+      '<div class="bar"><i style="width:'+f+'%"></i></div>'+
+      '<div class="meta"><span>'+s.f+' funny</span><span>'+s.n+' not</span></div></div>';
+  });
+  main.innerHTML=h;
+  var jt=$("#jt"),cur=$("#cur");
+  function sync(){cur.classList.toggle("hide",jt.value.length>0);jt.classList.toggle("e",!jt.value.length)}
+  jt.oninput=function(){S.draft=jt.value;sync()};sync();jt.focus();
+  $("#go").onclick=async function(){
+    var t=jt.value.trim();if(t.length<3){jt.focus();return}
+    var b=$("#go");b.disabled=true;
+    try{await addJoke(t);S.draft="";render()}catch(e){b.disabled=false}
+  };
+}
+
+/* ---- Rater ---- */
+function viewRater(){
+  var mv=myVotes();
+  var deck=S.jokes.filter(function(j){return mv[j.id]===undefined&&(S.test||j.uid!==S.me)});
+  var rk=S.rk||(S.rk={});
+  deck.forEach(function(j){if(rk[j.id]===undefined)rk[j.id]=Math.random()});
+  deck.sort(function(a,b){return (a.id===S.cur?-1:b.id===S.cur?1:0)||rk[a.id]-rk[b.id]});
+  if(deck.length)S.cur=deck[0].id;
+  var quick='';$("#foot").innerHTML='<button class="quick" id="qb">+ Joke</button><button class="quick" id="tb" style="border-style:dashed;font-size:12px">Test: '+(S.test?'on':'off')+'</button>';$("#qb").onclick=openSheet;
+  if(!S.loaded){main.innerHTML='<div class="empty">⏳</div>';return}
+  if(!deck.length){main.innerHTML='<div class="empty"></div>'+quick;$("#qb").onclick=openSheet;return}
+  var top=deck[0],next=deck[1];
+  main.innerHTML='<div class="deck">'+(next?'<div class="card back"><div class="txt">'+esc(next.text)+'</div></div>':"")+
+    '<div class="card" id="card"><span class="stamp l">NOPE</span><span class="stamp r">LOL</span><div class="txt">'+esc(top.text)+'</div></div></div>'+
+    '<div class="btns"><button class="no" id="bNo" aria-label="Not funny">😐</button><button class="yes" id="bYes" aria-label="Funny">😂</button></div>'+quick;
+  $("#qb").onclick=openSheet;
+  var card=$("#card"),sl=card.querySelector(".l"),sr=card.querySelector(".r"),sx=0,dx=0,drag=false;
+  function setX(x){card.style.transform="translateX("+x+"px) rotate("+(x/18)+"deg)";sr.style.opacity=Math.max(0,Math.min(1,x/90));sl.style.opacity=Math.max(0,Math.min(1,-x/90))}
+  function fling(d){
+    busy=true;card.style.transition="transform .3s ease,opacity .3s";
+    card.style.transform="translateX("+(d*520)+"px) rotate("+(d*30)+"deg)";card.style.opacity="0";
+    castVote(top.id,d>0?1:0);
+    setTimeout(function(){busy=false;render()},280);
+  }
+  card.addEventListener("pointerdown",function(e){drag=true;sx=e.clientX;card.setPointerCapture(e.pointerId);card.style.transition="none"});
+  card.addEventListener("pointermove",function(e){if(!drag)return;dx=e.clientX-sx;setX(dx)});
+  function end(){if(!drag)return;drag=false;if(dx>100)fling(1);else if(dx<-100)fling(-1);else{card.style.transition="transform .2s";setX(0)}dx=0}
+  card.addEventListener("pointerup",end);card.addEventListener("pointercancel",end);
+  $("#bYes").onclick=function(){if(!busy){sr.style.opacity=1;fling(1)}};
+  $("#bNo").onclick=function(){if(!busy){sl.style.opacity=1;fling(-1)}};
+}
+
+/* ---- quick submit ---- */
+var sheet=$("#sheet");
+function openSheet(){sheet.classList.add("open");$("#qt").focus()}
+function closeSheet(){sheet.classList.remove("open");$("#qt").blur()}
+sheet.addEventListener("click",function(e){if(e.target===sheet)closeSheet()});
+$("#qg").onclick=async function(){
+  var t=$("#qt").value.trim();if(t.length<3)return;
+  var b=$("#qg");b.disabled=true;
+  try{await addJoke(t);$("#qt").value="";closeSheet()}catch(e){}
+  b.disabled=false;
+};
+
+/* ---- nav ---- */
+function render(){
+  $("#nC").classList.toggle("on",S.mode==="comedian");
+  $("#nR").classList.toggle("on",S.mode==="rater");
+  if(S.mode==="comedian"){$("#foot").innerHTML="";viewComedian()}else viewRater();
+}
+$("#nC").onclick=function(){S.mode="comedian";render()};
+$("#nR").onclick=function(){S.mode="rater";render()};
+$("#foot").addEventListener("click",function(e){if(e.target.id==="tb"){S.test=!S.test;render()}});
+render();init();
+})();
+</script>
+</body>
+</html>
