@@ -7,243 +7,238 @@
   <meta name="Generator" content="Cocoa HTML Writer">
   <meta name="CocoaVersion" content="2575.7">
   <style type="text/css">
-    p.p1 {margin: 0.0px 0.0px 0.0px 28.9px; text-indent: -28.9px; font: 12.0px Menlo; color: #800080}
-    p.p2 {margin: 0.0px 0.0px 0.0px 28.9px; text-indent: -28.9px; font: 12.0px Menlo; color: #800080; min-height: 14.0px}
-    p.p3 {margin: 0.0px 0.0px 0.0px 43.3px; text-indent: -43.4px; font: 12.0px Menlo; color: #800080}
-    p.p4 {margin: 0.0px 0.0px 0.0px 57.8px; text-indent: -57.8px; font: 12.0px Menlo; color: #800080}
-    p.p5 {margin: 0.0px 0.0px 0.0px 72.2px; text-indent: -72.2px; font: 12.0px Menlo; color: #800080}
-    span.s1 {font-variant-ligatures: no-common-ligatures}
-    span.s2 {font: 12.0px 'Apple Color Emoji'; font-variant-ligatures: no-common-ligatures}
+    p.p1 {margin: 0.0px 0.0px 0.0px 0.0px; font: 12.0px Helvetica}
+    p.p2 {margin: 0.0px 0.0px 0.0px 0.0px; font: 12.0px Helvetica; min-height: 14.0px}
   </style>
 </head>
 <body>
-<p class="p1"><span class="s1">&lt;!DOCTYPE html&gt;</span></p>
-<p class="p1"><span class="s1">&lt;html lang="en"&gt;</span></p>
-<p class="p1"><span class="s1">&lt;head&gt;</span></p>
-<p class="p1"><span class="s1">&lt;meta charset="utf-8"&gt;</span></p>
-<p class="p1"><span class="s1">&lt;meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"&gt;</span></p>
-<p class="p1"><span class="s1">&lt;title&gt;Joke Rater&lt;/title&gt;</span></p>
-<p class="p1"><span class="s1">&lt;!--</span></p>
-<p class="p1"><span class="s1">ONE-TIME SETUP FOR SHARED JOKES (Supabase, free tier). Run this in the Supabase SQL editor,</span></p>
-<p class="p1"><span class="s1">then paste the Project URL and the publishable key (or legacy anon key) into CFG near the top of the script.</span></p>
-<p class="p2"><span class="s1"></span><br></p>
-<p class="p1"><span class="s1">create table jokes (id uuid primary key default gen_random_uuid(), text text not null check (char_length(text) between 3 and 400), uid text not null, created_at timestamptz default now());</span></p>
-<p class="p1"><span class="s1">create table votes (uid text not null, joke_id uuid not null references jokes(id) on delete cascade, v int not null check (v in (0,1)), primary key (uid, joke_id));</span></p>
-<p class="p1"><span class="s1">alter table jokes enable row level security;</span></p>
-<p class="p1"><span class="s1">alter table votes enable row level security;</span></p>
-<p class="p1"><span class="s1">create policy "read jokes" on jokes for select using (true);</span></p>
-<p class="p1"><span class="s1">create policy "post jokes" on jokes for insert with check (true);</span></p>
-<p class="p1"><span class="s1">create policy "read votes" on votes for select using (true);</span></p>
-<p class="p1"><span class="s1">create policy "cast votes" on votes for insert with check (true);</span></p>
-<p class="p1"><span class="s1">create policy "change votes" on votes for update using (true) with check (true);</span></p>
-<p class="p1"><span class="s1">--&gt;</span></p>
-<p class="p2"><span class="s1"></span><br></p>
-<p class="p1"><span class="s1">&lt;style&gt;</span></p>
-<p class="p1"><span class="s1">:root{--bg:#fff4ea;--surface:#fff;--ink:#3a1208;--muted:#8a5a48;--orange:#ff8a1f;--red:#e5321b;--grad:linear-gradient(135deg,#ff9a2e,#e5321b);--line:#f6d9c4;--shadow:0 10px 26px rgba(229,50,27,.18);</span></p>
-<p class="p1"><span class="s1">box-sizing:border-box;padding-top:env(safe-area-inset-top,0px)}</span></p>
-<p class="p1"><span class="s1">@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#1d0b06;--surface:#2c120a;--ink:#ffeede;--muted:#d09a80;--line:#4a2316;--shadow:0 10px 26px rgba(0,0,0,.5)}}</span></p>
-<p class="p1"><span class="s1">:root[data-theme="dark"]{--bg:#1d0b06;--surface:#2c120a;--ink:#ffeede;--muted:#d09a80;--line:#4a2316;--shadow:0 10px 26px rgba(0,0,0,.5)}</span></p>
-<p class="p1"><span class="s1">*{box-sizing:border-box}</span></p>
-<p class="p1"><span class="s1">html,body{height:100%}</span></p>
-<p class="p1"><span class="s1">body{margin:0;background:var(--bg);color:var(--ink);font-family:"Trebuchet MS","Segoe UI",system-ui,sans-serif;overflow:hidden}</span></p>
-<p class="p1"><span class="s1">#app{height:100%;display:flex;flex-direction:column}</span></p>
-<p class="p1"><span class="s1">header{background:var(--grad);color:#fff;text-align:center;height:44px;line-height:44px;flex:none;font-weight:900;font-size:18px;letter-spacing:.5px}</span></p>
-<p class="p1"><span class="s1">main{flex:1;overflow-y:auto;max-width:520px;width:100%;margin:0 auto;padding:16px 14px 20px}</span></p>
-<p class="p1"><span class="s1">/* bottom nav: 14px tall */</span></p>
-<p class="p1"><span class="s1">nav{display:flex;height:44px;flex:none;background:var(--grad);box-sizing:content-box;padding-bottom:env(safe-area-inset-bottom,0px)}</span></p>
-<p class="p1"><span class="s1">nav button{flex:1;height:44px;border:0;margin:0;padding:0;background:transparent;color:#fff;font:800 14px/44px "Trebuchet MS","Segoe UI",system-ui,sans-serif;letter-spacing:.8px;text-transform:uppercase;cursor:pointer;opacity:.85}</span></p>
-<p class="p1"><span class="s1">nav button.on{background:rgba(90,10,0,.55);box-shadow:inset 0 2px 4px rgba(0,0,0,.55);opacity:1;transform:translateY(1px)}</span></p>
-<p class="p1"><span class="s1">/* comedian */</span></p>
-<p class="p1"><span class="s1">textarea{width:100%;min-height:42vh;border:2px solid var(--line);background:var(--surface);color:var(--ink);border-radius:18px;padding:16px;font:600 20px/1.35 "Trebuchet MS","Segoe UI",system-ui,sans-serif;resize:none;outline:none}</span></p>
-<p class="p1"><span class="s1">textarea:focus{border-color:var(--orange)}</span></p>
-<p class="p1"><span class="s1">.wrap{position:relative}</span></p>
-<p class="p1"><span class="s1">#jt{border:0;background:transparent;text-align:center;font-size:24px;padding:calc(21vh - 14px) 8px 16px;caret-color:var(--red);min-height:42vh}</span></p>
-<p class="p1"><span class="s1">#jt.e{caret-color:transparent}</span></p>
-<p class="p1"><span class="s1">.cur{position:absolute;left:50%;top:calc(21vh - 14px);width:3px;height:32px;margin-left:-1px;background:var(--red);border-radius:2px;animation:bl 1s steps(1) infinite;pointer-events:none}</span></p>
-<p class="p1"><span class="s1">.cur.hide{display:none}</span></p>
-<p class="p1"><span class="s1">@keyframes bl{50%{opacity:0}}</span></p>
-<p class="p1"><span class="s1">.go{display:block;width:100%;margin-top:10px;background:var(--grad);color:#fff;border:0;padding:14px;border-radius:999px;font:800 16px "Trebuchet MS","Segoe UI",system-ui,sans-serif;cursor:pointer;box-shadow:var(--shadow)}</span></p>
-<p class="p1"><span class="s1">.go:disabled{opacity:.5}</span></p>
-<p class="p1"><span class="s1">h2{font-size:14px;letter-spacing:1px;text-transform:uppercase;color:var(--muted);margin:24px 0 10px}</span></p>
-<p class="p1"><span class="s1">.row{background:var(--surface);border:2px solid var(--line);border-radius:16px;padding:14px;margin-bottom:10px}</span></p>
-<p class="p1"><span class="s1">.row .t{white-space:pre-wrap;font-weight:600;line-height:1.35;font-size:15px}</span></p>
-<p class="p1"><span class="s1">.bar{height:22px;border-radius:99px;background:#b98b78;overflow:hidden;margin:8px 0 8px}</span></p>
-<p class="p1"><span class="s1">.pct{display:flex;justify-content:space-between;font-size:32px;font-weight:900;line-height:1;margin-top:14px}</span></p>
-<p class="p1"><span class="s1">.pct span:first-child{color:var(--red)}</span></p>
-<p class="p1"><span class="s1">.pct span:last-child{color:var(--muted)}</span></p>
-<p class="p1"><span class="s1">.bar i{display:block;height:100%;background:var(--grad)}</span></p>
-<p class="p1"><span class="s1">.meta{display:flex;justify-content:space-between;font-size:13px;font-weight:700;color:var(--muted)}</span></p>
-<p class="p1"><span class="s1">.none{text-align:center;color:var(--muted);padding:20px}</span></p>
-<p class="p1"><span class="s1">/* rater */</span></p>
-<p class="p1"><span class="s1">.deck{position:relative;height:min(52vh,380px);margin:4px 0 18px;touch-action:pan-y}</span></p>
-<p class="p1"><span class="s1">.card{position:absolute;inset:0;background:var(--surface);border-radius:24px;box-shadow:var(--shadow);border:2px solid var(--line);padding:24px 20px;display:flex;align-items:center;justify-content:center;text-align:center;user-select:none;cursor:grab;will-change:transform}</span></p>
-<p class="p1"><span class="s1">.card.back{transform:scale(.94) translateY(14px);opacity:.6;cursor:default}</span></p>
-<p class="p1"><span class="s1">.card .txt{font-size:22px;line-height:1.35;font-weight:700;white-space:pre-wrap;overflow:auto;max-height:100%}</span></p>
-<p class="p1"><span class="s1">.stamp{position:absolute;top:20px;font-size:28px;font-weight:900;border:4px solid;border-radius:12px;padding:2px 12px;opacity:0}</span></p>
-<p class="p1"><span class="s1">.stamp.l{left:16px;color:#8a5a48;border-color:#8a5a48;transform:rotate(-14deg)}</span></p>
-<p class="p1"><span class="s1">.stamp.r{right:16px;color:var(--red);border-color:var(--red);transform:rotate(14deg)}</span></p>
-<p class="p1"><span class="s1">.btns{display:flex;justify-content:center;gap:34px}</span></p>
-<p class="p1"><span class="s1">.btns button{width:72px;height:72px;border-radius:50%;border:0;font-size:32px;cursor:pointer;box-shadow:var(--shadow);background:var(--surface)}</span></p>
-<p class="p1"><span class="s1">.btns .no{border:3px solid #b98b78}</span></p>
-<p class="p1"><span class="s1">.btns .yes{background:var(--grad)}</span></p>
-<p class="p1"><span class="s1">.quick{display:block;margin:22px auto 0;background:none;border:2px solid var(--orange);color:var(--red);padding:10px 22px;border-radius:999px;font:800 14px "Trebuchet MS","Segoe UI",system-ui,sans-serif;cursor:pointer}</span></p>
-<p class="p1"><span class="s1">.empty{text-align:center;padding:60px 10px;color:var(--muted);font-size:48px}</span></p>
-<p class="p1"><span class="s1">.empty p{font-size:15px;margin:8px 0 0}</span></p>
-<p class="p1"><span class="s1">/* quick sheet */</span></p>
-<p class="p1"><span class="s1">#foot{flex:none;text-align:center;padding:8px 0 10px;position:relative}</span></p>
-<p class="p1"><span class="s1">#foot .quick{display:inline-block;margin:0 5px}</span></p>
-<p class="p1"><span class="s1">#foot #tb{position:absolute;right:10px;top:50%;transform:translateY(-50%);margin:0;padding:6px 10px}</span></p>
-<p class="p1"><span class="s1">.sheet{position:fixed;inset:0;background:rgba(40,8,0,.55);display:none;align-items:flex-end;justify-content:center;z-index:5}</span></p>
-<p class="p1"><span class="s1">.sheet.open{display:flex}</span></p>
-<p class="p1"><span class="s1">.sheet .in{background:var(--bg);width:100%;max-width:520px;border-radius:24px 24px 0 0;padding:16px 14px calc(18px + env(safe-area-inset-bottom,0px))}</span></p>
-<p class="p1"><span class="s1">.sheet textarea{min-height:120px;font-size:18px}</span></p>
-<p class="p1"><span class="s1">.note{background:var(--surface);border:2px dashed var(--orange);border-radius:12px;padding:8px 10px;font-size:12px;color:var(--muted);margin-bottom:10px}</span></p>
-<p class="p1"><span class="s1">&lt;/style&gt;</span></p>
-<p class="p1"><span class="s1">&lt;/head&gt;</span></p>
-<p class="p1"><span class="s1">&lt;body&gt;</span></p>
-<p class="p1"><span class="s1">&lt;div id="app"&gt;</span></p>
-<p class="p3"><span class="s1"><span class="Apple-converted-space">  </span>&lt;header&gt;Joke Rater&lt;/header&gt;</span></p>
-<p class="p3"><span class="s1"><span class="Apple-converted-space">  </span>&lt;main id="main"&gt;&lt;/main&gt;</span></p>
-<p class="p3"><span class="s1"><span class="Apple-converted-space">  </span>&lt;div id="foot"&gt;&lt;/div&gt;</span></p>
-<p class="p3"><span class="s1"><span class="Apple-converted-space">  </span>&lt;nav&gt;&lt;button id="nC"&gt;Comedian&lt;/button&gt;&lt;button id="nR"&gt;Rater&lt;/button&gt;&lt;/nav&gt;</span></p>
-<p class="p1"><span class="s1">&lt;/div&gt;</span></p>
-<p class="p1"><span class="s1">&lt;div class="sheet" id="sheet"&gt;&lt;div class="in"&gt;</span></p>
-<p class="p3"><span class="s1"><span class="Apple-converted-space">  </span>&lt;textarea id="qt" maxlength="400" placeholder="Your joke…"&gt;&lt;/textarea&gt;</span></p>
-<p class="p3"><span class="s1"><span class="Apple-converted-space">  </span>&lt;button class="go" id="qg"&gt;Post&lt;/button&gt;</span></p>
-<p class="p1"><span class="s1">&lt;/div&gt;&lt;/div&gt;</span></p>
-<p class="p2"><span class="s1"></span><br></p>
-<p class="p1"><span class="s1">&lt;script&gt;</span></p>
-<p class="p1"><span class="s1">(function(){</span></p>
-<p class="p1"><span class="s1">"use strict";</span></p>
-<p class="p1"><span class="s1">var S={mode:"rater",jokes:[],votes:{},me:"local",db:null,local:false,loaded:false,draft:""};</span></p>
-<p class="p1"><span class="s1">var main=document.getElementById("main"),busy=false;</span></p>
-<p class="p1"><span class="s1">function $(s){return document.querySelector(s)}</span></p>
-<p class="p1"><span class="s1">function esc(t){var d=document.createElement("div");d.textContent=t;return d.innerHTML}</span></p>
-<p class="p1"><span class="s1">function myVotes(){return S.votes[S.me]||{}}</span></p>
-<p class="p1"><span class="s1">function stats(id){var f=0,n=0;for(var u in S.votes){var v=S.votes[u][id];if(v===1)f++;else if(v===0)n++}return{f:f,n:n,t:f+n}}</span></p>
-<p class="p2"><span class="s1"></span><br></p>
-<p class="p1"><span class="s1">var CFG={URL:"https://clvlhckmdyshdovouxus.supabase.co",KEY:"sb_publishable_kwGKSuyy4xOn-tMDsx0m0A_FNslTmAK"}; /* paste your Supabase Project URL and anon key here to share jokes between everyone */</span></p>
-<p class="p1"><span class="s1">function ls(k,v){try{if(v===undefined)return localStorage.getItem(k);localStorage.setItem(k,v)}catch(e){return null}}</span></p>
-<p class="p1"><span class="s1">function newId(){return (window.crypto&amp;&amp;crypto.randomUUID)?crypto.randomUUID():"u"+Math.random().toString(36).slice(2)+Date.now().toString(36)}</span></p>
-<p class="p1"><span class="s1">async function api(method,path,body,extra){</span></p>
-<p class="p3"><span class="s1"><span class="Apple-converted-space">  </span>var h={apikey:CFG.KEY,"Content-Type":"application/json"};</span></p>
-<p class="p3"><span class="s1"><span class="Apple-converted-space">  </span>if(CFG.KEY.indexOf("eyJ")===0)h.Authorization="Bearer "+CFG.KEY; /* legacy JWT keys only */</span></p>
-<p class="p3"><span class="s1"><span class="Apple-converted-space">  </span>if(extra)for(var k in extra)h[k]=extra[k];</span></p>
-<p class="p3"><span class="s1"><span class="Apple-converted-space">  </span>var r=await fetch(CFG.URL.replace(/\/$/,"")+"/rest/v1/"+path,{method:method,headers:h,body:body});</span></p>
-<p class="p3"><span class="s1"><span class="Apple-converted-space">  </span>if(!r.ok)throw new Error("api "+r.status);</span></p>
-<p class="p3"><span class="s1"><span class="Apple-converted-space">  </span>var t=await r.text();return t?JSON.parse(t):null;</span></p>
-<p class="p1"><span class="s1">}</span></p>
-<p class="p1"><span class="s1">async function pull(){</span></p>
-<p class="p3"><span class="s1"><span class="Apple-converted-space">  </span>try{</span></p>
-<p class="p4"><span class="s1"><span class="Apple-converted-space">    </span>var r=await Promise.all([api("GET","jokes?select=id,text,uid,created_at&amp;order=created_at.desc"),api("GET","votes?select=uid,joke_id,v")]);</span></p>
-<p class="p4"><span class="s1"><span class="Apple-converted-space">    </span>S.jokes=r[0].map(function(j){return{id:j.id,text:j.text,uid:j.uid,createdAt:Date.parse(j.created_at)}});</span></p>
-<p class="p4"><span class="s1"><span class="Apple-converted-space">    </span>var v={};r[1].forEach(function(x){(v[x.uid]=v[x.uid]||{})[x.joke_id]=x.v});</span></p>
-<p class="p4"><span class="s1"><span class="Apple-converted-space">    </span>v[S.me]=Object.assign({},v[S.me]||{},myVotes());</span></p>
-<p class="p4"><span class="s1"><span class="Apple-converted-space">    </span>S.votes=v;</span></p>
-<p class="p3"><span class="s1"><span class="Apple-converted-space">  </span>}catch(e){}</span></p>
-<p class="p3"><span class="s1"><span class="Apple-converted-space">  </span>S.loaded=true;if(!busy&amp;&amp;!typing())render();</span></p>
-<p class="p1"><span class="s1">}</span></p>
-<p class="p1"><span class="s1">async function init(){</span></p>
-<p class="p3"><span class="s1"><span class="Apple-converted-space">  </span>S.me=ls("jr_uid")||newId();ls("jr_uid",S.me);</span></p>
-<p class="p3"><span class="s1"><span class="Apple-converted-space">  </span>S.remote=!!(CFG.URL&amp;&amp;CFG.KEY);</span></p>
-<p class="p3"><span class="s1"><span class="Apple-converted-space">  </span>if(!S.remote){</span></p>
-<p class="p4"><span class="s1"><span class="Apple-converted-space">    </span>try{S.jokes=JSON.parse(ls("jr_jokes")||"[]")}catch(e){S.jokes=[]}</span></p>
-<p class="p4"><span class="s1"><span class="Apple-converted-space">    </span>try{S.votes[S.me]=JSON.parse(ls("jr_votes")||"{}")}catch(e){}</span></p>
-<p class="p4"><span class="s1"><span class="Apple-converted-space">    </span>S.loaded=true;render();return;</span></p>
-<p class="p3"><span class="s1"><span class="Apple-converted-space">  </span>}</span></p>
-<p class="p3"><span class="s1"><span class="Apple-converted-space">  </span>await pull();setInterval(pull,8000);</span></p>
-<p class="p1"><span class="s1">}</span></p>
-<p class="p1"><span class="s1">function typing(){var a=document.activeElement;return a&amp;&amp;a.tagName==="TEXTAREA"}</span></p>
-<p class="p1"><span class="s1">async function castVote(id,v){</span></p>
-<p class="p3"><span class="s1"><span class="Apple-converted-space">  </span>var mv=Object.assign({},myVotes());mv[id]=v;S.votes[S.me]=mv;</span></p>
-<p class="p3"><span class="s1"><span class="Apple-converted-space">  </span>if(S.remote){try{await api("POST","votes",JSON.stringify({uid:S.me,joke_id:id,v:v}),{Prefer:"resolution=merge-duplicates,return=minimal"})}catch(e){}}</span></p>
-<p class="p3"><span class="s1"><span class="Apple-converted-space">  </span>else ls("jr_votes",JSON.stringify(mv));</span></p>
-<p class="p1"><span class="s1">}</span></p>
-<p class="p1"><span class="s1">async function addJoke(text){</span></p>
-<p class="p3"><span class="s1"><span class="Apple-converted-space">  </span>if(S.remote){await api("POST","jokes",JSON.stringify({text:text,uid:S.me}),{Prefer:"return=minimal"});await pull()}</span></p>
-<p class="p3"><span class="s1"><span class="Apple-converted-space">  </span>else{S.jokes.unshift({id:"l"+Date.now(),text:text,uid:S.me,createdAt:Date.now()});ls("jr_jokes",JSON.stringify(S.jokes))}</span></p>
-<p class="p1"><span class="s1">}</span></p>
-<p class="p2"><span class="s1"></span><br></p>
-<p class="p1"><span class="s1">/* ---- Comedian ---- */</span></p>
-<p class="p1"><span class="s1">function viewComedian(){</span></p>
-<p class="p3"><span class="s1"><span class="Apple-converted-space">  </span>var mine=S.jokes.filter(function(j){return j.uid===S.me});</span></p>
-<p class="p3"><span class="s1"><span class="Apple-converted-space">  </span>var h='&lt;div class="wrap"&gt;&lt;textarea id="jt" maxlength="400" aria-label="Joke"&gt;'+esc(S.draft)+'&lt;/textarea&gt;&lt;div class="cur" id="cur"&gt;&lt;/div&gt;&lt;/div&gt;&lt;button class="go" id="go"&gt;Post&lt;/button&gt;&lt;h2&gt;History&lt;/h2&gt;';</span></p>
-<p class="p3"><span class="s1"><span class="Apple-converted-space">  </span>if(!mine.length)h+='&lt;div class="none"&gt;No jokes yet&lt;/div&gt;';</span></p>
-<p class="p3"><span class="s1"><span class="Apple-converted-space">  </span>mine.forEach(function(j){</span></p>
-<p class="p4"><span class="s1"><span class="Apple-converted-space">    </span>var s=stats(j.id),f=s.t?Math.round(s.f/s.t*100):0,n=s.t?100-f:0;</span></p>
-<p class="p4"><span class="s1"><span class="Apple-converted-space">    </span>h+='&lt;div class="row"&gt;&lt;div class="t"&gt;'+esc(j.text)+'&lt;/div&gt;'+</span></p>
-<p class="p5"><span class="s1"><span class="Apple-converted-space">      </span>'&lt;div class="pct"&gt;&lt;span&gt;'+(s.t?f+'%':'—')+'&lt;/span&gt;&lt;span&gt;'+(s.t?n+'%':'')+'&lt;/span&gt;&lt;/div&gt;'+</span></p>
-<p class="p5"><span class="s1"><span class="Apple-converted-space">      </span>'&lt;div class="bar"&gt;&lt;i style="width:'+f+'%"&gt;&lt;/i&gt;&lt;/div&gt;'+</span></p>
-<p class="p5"><span class="s1"><span class="Apple-converted-space">      </span>'&lt;div class="meta"&gt;&lt;span&gt;'+s.f+' funny&lt;/span&gt;&lt;span&gt;'+s.n+' not&lt;/span&gt;&lt;/div&gt;&lt;/div&gt;';</span></p>
-<p class="p3"><span class="s1"><span class="Apple-converted-space">  </span>});</span></p>
-<p class="p3"><span class="s1"><span class="Apple-converted-space">  </span>main.innerHTML=h;</span></p>
-<p class="p3"><span class="s1"><span class="Apple-converted-space">  </span>var jt=$("#jt"),cur=$("#cur");</span></p>
-<p class="p3"><span class="s1"><span class="Apple-converted-space">  </span>function sync(){cur.classList.toggle("hide",jt.value.length&gt;0);jt.classList.toggle("e",!jt.value.length)}</span></p>
-<p class="p3"><span class="s1"><span class="Apple-converted-space">  </span>jt.oninput=function(){S.draft=jt.value;sync()};sync();jt.focus();</span></p>
-<p class="p3"><span class="s1"><span class="Apple-converted-space">  </span>$("#go").onclick=async function(){</span></p>
-<p class="p4"><span class="s1"><span class="Apple-converted-space">    </span>var t=jt.value.trim();if(t.length&lt;3){jt.focus();return}</span></p>
-<p class="p4"><span class="s1"><span class="Apple-converted-space">    </span>var b=$("#go");b.disabled=true;</span></p>
-<p class="p4"><span class="s1"><span class="Apple-converted-space">    </span>try{await addJoke(t);S.draft="";render()}catch(e){b.disabled=false}</span></p>
-<p class="p3"><span class="s1"><span class="Apple-converted-space">  </span>};</span></p>
-<p class="p1"><span class="s1">}</span></p>
-<p class="p2"><span class="s1"></span><br></p>
-<p class="p1"><span class="s1">/* ---- Rater ---- */</span></p>
-<p class="p1"><span class="s1">function viewRater(){</span></p>
-<p class="p3"><span class="s1"><span class="Apple-converted-space">  </span>var mv=myVotes();</span></p>
-<p class="p3"><span class="s1"><span class="Apple-converted-space">  </span>var deck=S.jokes.filter(function(j){return mv[j.id]===undefined&amp;&amp;(S.test||j.uid!==S.me)});</span></p>
-<p class="p3"><span class="s1"><span class="Apple-converted-space">  </span>var rk=S.rk||(S.rk={});</span></p>
-<p class="p3"><span class="s1"><span class="Apple-converted-space">  </span>deck.forEach(function(j){if(rk[j.id]===undefined)rk[j.id]=Math.random()});</span></p>
-<p class="p3"><span class="s1"><span class="Apple-converted-space">  </span>deck.sort(function(a,b){return (a.id===S.cur?-1:b.id===S.cur?1:0)||rk[a.id]-rk[b.id]});</span></p>
-<p class="p3"><span class="s1"><span class="Apple-converted-space">  </span>if(deck.length)S.cur=deck[0].id;</span></p>
-<p class="p3"><span class="s1"><span class="Apple-converted-space">  </span>var quick='';$("#foot").innerHTML='&lt;button class="quick" id="qb"&gt;+ Joke&lt;/button&gt;&lt;button class="quick" id="tb" style="border-style:dashed;font-size:12px"&gt;Test: '+(S.test?'on':'off')+'&lt;/button&gt;';$("#qb").onclick=openSheet;</span></p>
-<p class="p3"><span class="s1"><span class="Apple-converted-space">  </span>if(!S.loaded){main.innerHTML='&lt;div class="empty"&gt;</span><span class="s2">⏳</span><span class="s1">&lt;/div&gt;';return}</span></p>
-<p class="p3"><span class="s1"><span class="Apple-converted-space">  </span>if(!deck.length){main.innerHTML='&lt;div class="empty"&gt;&lt;/div&gt;'+quick;$("#qb").onclick=openSheet;return}</span></p>
-<p class="p3"><span class="s1"><span class="Apple-converted-space">  </span>var top=deck[0],next=deck[1];</span></p>
-<p class="p3"><span class="s1"><span class="Apple-converted-space">  </span>main.innerHTML='&lt;div class="deck"&gt;'+(next?'&lt;div class="card back"&gt;&lt;div class="txt"&gt;'+esc(next.text)+'&lt;/div&gt;&lt;/div&gt;':"")+</span></p>
-<p class="p4"><span class="s1"><span class="Apple-converted-space">    </span>'&lt;div class="card" id="card"&gt;&lt;span class="stamp l"&gt;NOPE&lt;/span&gt;&lt;span class="stamp r"&gt;LOL&lt;/span&gt;&lt;div class="txt"&gt;'+esc(top.text)+'&lt;/div&gt;&lt;/div&gt;&lt;/div&gt;'+</span></p>
-<p class="p4"><span class="s1"><span class="Apple-converted-space">    </span>'&lt;div class="btns"&gt;&lt;button class="no" id="bNo" aria-label="Not funny"&gt;</span><span class="s2">😐</span><span class="s1">&lt;/button&gt;&lt;button class="yes" id="bYes" aria-label="Funny"&gt;</span><span class="s2">😂</span><span class="s1">&lt;/button&gt;&lt;/div&gt;'+quick;</span></p>
-<p class="p3"><span class="s1"><span class="Apple-converted-space">  </span>$("#qb").onclick=openSheet;</span></p>
-<p class="p3"><span class="s1"><span class="Apple-converted-space">  </span>var card=$("#card"),sl=card.querySelector(".l"),sr=card.querySelector(".r"),sx=0,dx=0,drag=false;</span></p>
-<p class="p3"><span class="s1"><span class="Apple-converted-space">  </span>function setX(x){card.style.transform="translateX("+x+"px) rotate("+(x/18)+"deg)";sr.style.opacity=Math.max(0,Math.min(1,x/90));sl.style.opacity=Math.max(0,Math.min(1,-x/90))}</span></p>
-<p class="p3"><span class="s1"><span class="Apple-converted-space">  </span>function fling(d){</span></p>
-<p class="p4"><span class="s1"><span class="Apple-converted-space">    </span>busy=true;card.style.transition="transform .3s ease,opacity .3s";</span></p>
-<p class="p4"><span class="s1"><span class="Apple-converted-space">    </span>card.style.transform="translateX("+(d*520)+"px) rotate("+(d*30)+"deg)";card.style.opacity="0";</span></p>
-<p class="p4"><span class="s1"><span class="Apple-converted-space">    </span>castVote(top.id,d&gt;0?1:0);</span></p>
-<p class="p4"><span class="s1"><span class="Apple-converted-space">    </span>setTimeout(function(){busy=false;render()},280);</span></p>
-<p class="p3"><span class="s1"><span class="Apple-converted-space">  </span>}</span></p>
-<p class="p3"><span class="s1"><span class="Apple-converted-space">  </span>card.addEventListener("pointerdown",function(e){drag=true;sx=e.clientX;card.setPointerCapture(e.pointerId);card.style.transition="none"});</span></p>
-<p class="p3"><span class="s1"><span class="Apple-converted-space">  </span>card.addEventListener("pointermove",function(e){if(!drag)return;dx=e.clientX-sx;setX(dx)});</span></p>
-<p class="p3"><span class="s1"><span class="Apple-converted-space">  </span>function end(){if(!drag)return;drag=false;if(dx&gt;100)fling(1);else if(dx&lt;-100)fling(-1);else{card.style.transition="transform .2s";setX(0)}dx=0}</span></p>
-<p class="p3"><span class="s1"><span class="Apple-converted-space">  </span>card.addEventListener("pointerup",end);card.addEventListener("pointercancel",end);</span></p>
-<p class="p3"><span class="s1"><span class="Apple-converted-space">  </span>$("#bYes").onclick=function(){if(!busy){sr.style.opacity=1;fling(1)}};</span></p>
-<p class="p3"><span class="s1"><span class="Apple-converted-space">  </span>$("#bNo").onclick=function(){if(!busy){sl.style.opacity=1;fling(-1)}};</span></p>
-<p class="p1"><span class="s1">}</span></p>
-<p class="p2"><span class="s1"></span><br></p>
-<p class="p1"><span class="s1">/* ---- quick submit ---- */</span></p>
-<p class="p1"><span class="s1">var sheet=$("#sheet");</span></p>
-<p class="p1"><span class="s1">function openSheet(){sheet.classList.add("open");$("#qt").focus()}</span></p>
-<p class="p1"><span class="s1">function closeSheet(){sheet.classList.remove("open");$("#qt").blur()}</span></p>
-<p class="p1"><span class="s1">sheet.addEventListener("click",function(e){if(e.target===sheet)closeSheet()});</span></p>
-<p class="p1"><span class="s1">$("#qg").onclick=async function(){</span></p>
-<p class="p3"><span class="s1"><span class="Apple-converted-space">  </span>var t=$("#qt").value.trim();if(t.length&lt;3)return;</span></p>
-<p class="p3"><span class="s1"><span class="Apple-converted-space">  </span>var b=$("#qg");b.disabled=true;</span></p>
-<p class="p3"><span class="s1"><span class="Apple-converted-space">  </span>try{await addJoke(t);$("#qt").value="";closeSheet()}catch(e){}</span></p>
-<p class="p3"><span class="s1"><span class="Apple-converted-space">  </span>b.disabled=false;</span></p>
-<p class="p1"><span class="s1">};</span></p>
-<p class="p2"><span class="s1"></span><br></p>
-<p class="p1"><span class="s1">/* ---- nav ---- */</span></p>
-<p class="p1"><span class="s1">function render(){</span></p>
-<p class="p3"><span class="s1"><span class="Apple-converted-space">  </span>$("#nC").classList.toggle("on",S.mode==="comedian");</span></p>
-<p class="p3"><span class="s1"><span class="Apple-converted-space">  </span>$("#nR").classList.toggle("on",S.mode==="rater");</span></p>
-<p class="p3"><span class="s1"><span class="Apple-converted-space">  </span>if(S.mode==="comedian"){$("#foot").innerHTML="";viewComedian()}else viewRater();</span></p>
-<p class="p1"><span class="s1">}</span></p>
-<p class="p1"><span class="s1">$("#nC").onclick=function(){S.mode="comedian";render()};</span></p>
-<p class="p1"><span class="s1">$("#nR").onclick=function(){S.mode="rater";render()};</span></p>
-<p class="p1"><span class="s1">$("#foot").addEventListener("click",function(e){if(e.target.id==="tb"){S.test=!S.test;render()}});</span></p>
-<p class="p1"><span class="s1">render();init();</span></p>
-<p class="p1"><span class="s1">})();</span></p>
-<p class="p1"><span class="s1">&lt;/script&gt;</span></p>
-<p class="p1"><span class="s1">&lt;/body&gt;</span></p>
-<p class="p1"><span class="s1">&lt;/html&gt;</span></p>
+<p class="p1">&lt;!DOCTYPE html&gt;</p>
+<p class="p1">&lt;html lang="en"&gt;</p>
+<p class="p1">&lt;head&gt;</p>
+<p class="p1">&lt;meta charset="utf-8"&gt;</p>
+<p class="p1">&lt;meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"&gt;</p>
+<p class="p1">&lt;title&gt;Joke Rater&lt;/title&gt;</p>
+<p class="p1">&lt;!--</p>
+<p class="p1">ONE-TIME SETUP FOR SHARED JOKES (Supabase, free tier). Run this in the Supabase SQL editor,</p>
+<p class="p1">then paste the Project URL and the publishable key (or legacy anon key) into CFG near the top of the script.</p>
+<p class="p2"><br></p>
+<p class="p1">create table jokes (id uuid primary key default gen_random_uuid(), text text not null check (char_length(text) between 3 and 400), uid text not null, created_at timestamptz default now());</p>
+<p class="p1">create table votes (uid text not null, joke_id uuid not null references jokes(id) on delete cascade, v int not null check (v in (0,1)), primary key (uid, joke_id));</p>
+<p class="p1">alter table jokes enable row level security;</p>
+<p class="p1">alter table votes enable row level security;</p>
+<p class="p1">create policy "read jokes" on jokes for select using (true);</p>
+<p class="p1">create policy "post jokes" on jokes for insert with check (true);</p>
+<p class="p1">create policy "read votes" on votes for select using (true);</p>
+<p class="p1">create policy "cast votes" on votes for insert with check (true);</p>
+<p class="p1">create policy "change votes" on votes for update using (true) with check (true);</p>
+<p class="p1">--&gt;</p>
+<p class="p2"><br></p>
+<p class="p1">&lt;style&gt;</p>
+<p class="p1">:root{--bg:#fff4ea;--surface:#fff;--ink:#3a1208;--muted:#8a5a48;--orange:#ff8a1f;--red:#e5321b;--grad:linear-gradient(135deg,#ff9a2e,#e5321b);--line:#f6d9c4;--shadow:0 10px 26px rgba(229,50,27,.18);</p>
+<p class="p1">box-sizing:border-box;padding-top:env(safe-area-inset-top,0px)}</p>
+<p class="p1">@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#1d0b06;--surface:#2c120a;--ink:#ffeede;--muted:#d09a80;--line:#4a2316;--shadow:0 10px 26px rgba(0,0,0,.5)}}</p>
+<p class="p1">:root[data-theme="dark"]{--bg:#1d0b06;--surface:#2c120a;--ink:#ffeede;--muted:#d09a80;--line:#4a2316;--shadow:0 10px 26px rgba(0,0,0,.5)}</p>
+<p class="p1">*{box-sizing:border-box}</p>
+<p class="p1">html,body{height:100%}</p>
+<p class="p1">body{margin:0;background:var(--bg);color:var(--ink);font-family:"Trebuchet MS","Segoe UI",system-ui,sans-serif;overflow:hidden}</p>
+<p class="p1">#app{height:100%;display:flex;flex-direction:column}</p>
+<p class="p1">header{background:var(--grad);color:#fff;text-align:center;height:44px;line-height:44px;flex:none;font-weight:900;font-size:18px;letter-spacing:.5px}</p>
+<p class="p1">main{flex:1;overflow-y:auto;max-width:520px;width:100%;margin:0 auto;padding:16px 14px 20px}</p>
+<p class="p1">/* bottom nav: 14px tall */</p>
+<p class="p1">nav{display:flex;height:44px;flex:none;background:var(--grad);box-sizing:content-box;padding-bottom:env(safe-area-inset-bottom,0px)}</p>
+<p class="p1">nav button{flex:1;height:44px;border:0;margin:0;padding:0;background:transparent;color:#fff;font:800 14px/44px "Trebuchet MS","Segoe UI",system-ui,sans-serif;letter-spacing:.8px;text-transform:uppercase;cursor:pointer;opacity:.85}</p>
+<p class="p1">nav button.on{background:rgba(90,10,0,.55);box-shadow:inset 0 2px 4px rgba(0,0,0,.55);opacity:1;transform:translateY(1px)}</p>
+<p class="p1">/* comedian */</p>
+<p class="p1">textarea{width:100%;min-height:42vh;border:2px solid var(--line);background:var(--surface);color:var(--ink);border-radius:18px;padding:16px;font:600 20px/1.35 "Trebuchet MS","Segoe UI",system-ui,sans-serif;resize:none;outline:none}</p>
+<p class="p1">textarea:focus{border-color:var(--orange)}</p>
+<p class="p1">.wrap{position:relative}</p>
+<p class="p1">#jt{border:0;background:transparent;text-align:center;font-size:24px;padding:calc(21vh - 14px) 8px 16px;caret-color:var(--red);min-height:42vh}</p>
+<p class="p1">#jt.e{caret-color:transparent}</p>
+<p class="p1">.cur{position:absolute;left:50%;top:calc(21vh - 14px);width:3px;height:32px;margin-left:-1px;background:var(--red);border-radius:2px;animation:bl 1s steps(1) infinite;pointer-events:none}</p>
+<p class="p1">.cur.hide{display:none}</p>
+<p class="p1">@keyframes bl{50%{opacity:0}}</p>
+<p class="p1">.go{display:block;width:100%;margin-top:10px;background:var(--grad);color:#fff;border:0;padding:14px;border-radius:999px;font:800 16px "Trebuchet MS","Segoe UI",system-ui,sans-serif;cursor:pointer;box-shadow:var(--shadow)}</p>
+<p class="p1">.go:disabled{opacity:.5}</p>
+<p class="p1">h2{font-size:14px;letter-spacing:1px;text-transform:uppercase;color:var(--muted);margin:24px 0 10px}</p>
+<p class="p1">.row{background:var(--surface);border:2px solid var(--line);border-radius:16px;padding:14px;margin-bottom:10px}</p>
+<p class="p1">.row .t{white-space:pre-wrap;font-weight:600;line-height:1.35;font-size:15px}</p>
+<p class="p1">.bar{height:22px;border-radius:99px;background:#b98b78;overflow:hidden;margin:8px 0 8px}</p>
+<p class="p1">.pct{display:flex;justify-content:space-between;font-size:32px;font-weight:900;line-height:1;margin-top:14px}</p>
+<p class="p1">.pct span:first-child{color:var(--red)}</p>
+<p class="p1">.pct span:last-child{color:var(--muted)}</p>
+<p class="p1">.bar i{display:block;height:100%;background:var(--grad)}</p>
+<p class="p1">.meta{display:flex;justify-content:space-between;font-size:13px;font-weight:700;color:var(--muted)}</p>
+<p class="p1">.none{text-align:center;color:var(--muted);padding:20px}</p>
+<p class="p1">/* rater */</p>
+<p class="p1">.deck{position:relative;height:min(52vh,380px);margin:4px 0 18px;touch-action:pan-y}</p>
+<p class="p1">.card{position:absolute;inset:0;background:var(--surface);border-radius:24px;box-shadow:var(--shadow);border:2px solid var(--line);padding:24px 20px;display:flex;align-items:center;justify-content:center;text-align:center;user-select:none;cursor:grab;will-change:transform}</p>
+<p class="p1">.card.back{transform:scale(.94) translateY(14px);opacity:.6;cursor:default}</p>
+<p class="p1">.card .txt{font-size:22px;line-height:1.35;font-weight:700;white-space:pre-wrap;overflow:auto;max-height:100%}</p>
+<p class="p1">.stamp{position:absolute;top:20px;font-size:28px;font-weight:900;border:4px solid;border-radius:12px;padding:2px 12px;opacity:0}</p>
+<p class="p1">.stamp.l{left:16px;color:#8a5a48;border-color:#8a5a48;transform:rotate(-14deg)}</p>
+<p class="p1">.stamp.r{right:16px;color:var(--red);border-color:var(--red);transform:rotate(14deg)}</p>
+<p class="p1">.btns{display:flex;justify-content:center;gap:34px}</p>
+<p class="p1">.btns button{width:72px;height:72px;border-radius:50%;border:0;font-size:32px;cursor:pointer;box-shadow:var(--shadow);background:var(--surface)}</p>
+<p class="p1">.btns .no{border:3px solid #b98b78}</p>
+<p class="p1">.btns .yes{background:var(--grad)}</p>
+<p class="p1">.quick{display:block;margin:22px auto 0;background:none;border:2px solid var(--orange);color:var(--red);padding:10px 22px;border-radius:999px;font:800 14px "Trebuchet MS","Segoe UI",system-ui,sans-serif;cursor:pointer}</p>
+<p class="p1">.empty{text-align:center;padding:60px 10px;color:var(--muted);font-size:48px}</p>
+<p class="p1">.empty p{font-size:15px;margin:8px 0 0}</p>
+<p class="p1">/* quick sheet */</p>
+<p class="p1">#foot{flex:none;text-align:center;padding:8px 0 10px;position:relative}</p>
+<p class="p1">#foot .quick{display:inline-block;margin:0 5px}</p>
+<p class="p1">#foot #tb{position:absolute;right:10px;top:50%;transform:translateY(-50%);margin:0;padding:6px 10px}</p>
+<p class="p1">.sheet{position:fixed;inset:0;background:rgba(40,8,0,.55);display:none;align-items:flex-end;justify-content:center;z-index:5}</p>
+<p class="p1">.sheet.open{display:flex}</p>
+<p class="p1">.sheet .in{background:var(--bg);width:100%;max-width:520px;border-radius:24px 24px 0 0;padding:16px 14px calc(18px + env(safe-area-inset-bottom,0px))}</p>
+<p class="p1">.sheet textarea{min-height:120px;font-size:18px}</p>
+<p class="p1">.note{background:var(--surface);border:2px dashed var(--orange);border-radius:12px;padding:8px 10px;font-size:12px;color:var(--muted);margin-bottom:10px}</p>
+<p class="p1">&lt;/style&gt;</p>
+<p class="p1">&lt;/head&gt;</p>
+<p class="p1">&lt;body&gt;</p>
+<p class="p1">&lt;div id="app"&gt;</p>
+<p class="p1"><span class="Apple-converted-space">  </span>&lt;header&gt;Joke Rater&lt;/header&gt;</p>
+<p class="p1"><span class="Apple-converted-space">  </span>&lt;main id="main"&gt;&lt;/main&gt;</p>
+<p class="p1"><span class="Apple-converted-space">  </span>&lt;div id="foot"&gt;&lt;/div&gt;</p>
+<p class="p1"><span class="Apple-converted-space">  </span>&lt;nav&gt;&lt;button id="nC"&gt;Comedian&lt;/button&gt;&lt;button id="nR"&gt;Rater&lt;/button&gt;&lt;/nav&gt;</p>
+<p class="p1">&lt;/div&gt;</p>
+<p class="p1">&lt;div class="sheet" id="sheet"&gt;&lt;div class="in"&gt;</p>
+<p class="p1"><span class="Apple-converted-space">  </span>&lt;textarea id="qt" maxlength="400" placeholder="Your joke…"&gt;&lt;/textarea&gt;</p>
+<p class="p1"><span class="Apple-converted-space">  </span>&lt;button class="go" id="qg"&gt;Post&lt;/button&gt;</p>
+<p class="p1">&lt;/div&gt;&lt;/div&gt;</p>
+<p class="p2"><br></p>
+<p class="p1">&lt;script&gt;</p>
+<p class="p1">(function(){</p>
+<p class="p1">"use strict";</p>
+<p class="p1">var S={mode:"rater",jokes:[],votes:{},me:"local",db:null,local:false,loaded:false,draft:""};</p>
+<p class="p1">var main=document.getElementById("main"),busy=false;</p>
+<p class="p1">function $(s){return document.querySelector(s)}</p>
+<p class="p1">function esc(t){var d=document.createElement("div");d.textContent=t;return d.innerHTML}</p>
+<p class="p1">function myVotes(){return S.votes[S.me]||{}}</p>
+<p class="p1">function stats(id){var f=0,n=0;for(var u in S.votes){var v=S.votes[u][id];if(v===1)f++;else if(v===0)n++}return{f:f,n:n,t:f+n}}</p>
+<p class="p2"><br></p>
+<p class="p1">var CFG={URL:"https://clvlhckmdyshdovouxus.supabase.co",KEY:"sb_publishable_kwGKSuyy4xOn-tMDsx0m0A_FNslTmAK"}; /* paste your Supabase Project URL and anon key here to share jokes between everyone */</p>
+<p class="p1">function ls(k,v){try{if(v===undefined)return localStorage.getItem(k);localStorage.setItem(k,v)}catch(e){return null}}</p>
+<p class="p1">function newId(){return (window.crypto&amp;&amp;crypto.randomUUID)?crypto.randomUUID():"u"+Math.random().toString(36).slice(2)+Date.now().toString(36)}</p>
+<p class="p1">async function api(method,path,body,extra){</p>
+<p class="p1"><span class="Apple-converted-space">  </span>var h={apikey:CFG.KEY,"Content-Type":"application/json"};</p>
+<p class="p1"><span class="Apple-converted-space">  </span>if(CFG.KEY.indexOf("eyJ")===0)h.Authorization="Bearer "+CFG.KEY; /* legacy JWT keys only */</p>
+<p class="p1"><span class="Apple-converted-space">  </span>if(extra)for(var k in extra)h[k]=extra[k];</p>
+<p class="p1"><span class="Apple-converted-space">  </span>var r=await fetch(CFG.URL.replace(/\/$/,"")+"/rest/v1/"+path,{method:method,headers:h,body:body});</p>
+<p class="p1"><span class="Apple-converted-space">  </span>if(!r.ok)throw new Error("api "+r.status);</p>
+<p class="p1"><span class="Apple-converted-space">  </span>var t=await r.text();return t?JSON.parse(t):null;</p>
+<p class="p1">}</p>
+<p class="p1">async function pull(){</p>
+<p class="p1"><span class="Apple-converted-space">  </span>try{</p>
+<p class="p1"><span class="Apple-converted-space">    </span>var r=await Promise.all([api("GET","jokes?select=id,text,uid,created_at&amp;order=created_at.desc"),api("GET","votes?select=uid,joke_id,v")]);</p>
+<p class="p1"><span class="Apple-converted-space">    </span>S.jokes=r[0].map(function(j){return{id:j.id,text:j.text,uid:j.uid,createdAt:Date.parse(j.created_at)}});</p>
+<p class="p1"><span class="Apple-converted-space">    </span>var v={};r[1].forEach(function(x){(v[x.uid]=v[x.uid]||{})[x.joke_id]=x.v});</p>
+<p class="p1"><span class="Apple-converted-space">    </span>v[S.me]=Object.assign({},v[S.me]||{},myVotes());</p>
+<p class="p1"><span class="Apple-converted-space">    </span>S.votes=v;</p>
+<p class="p1"><span class="Apple-converted-space">  </span>}catch(e){}</p>
+<p class="p1"><span class="Apple-converted-space">  </span>S.loaded=true;if(!busy&amp;&amp;!typing())render();</p>
+<p class="p1">}</p>
+<p class="p1">async function init(){</p>
+<p class="p1"><span class="Apple-converted-space">  </span>S.me=ls("jr_uid")||newId();ls("jr_uid",S.me);</p>
+<p class="p1"><span class="Apple-converted-space">  </span>S.remote=!!(CFG.URL&amp;&amp;CFG.KEY);</p>
+<p class="p1"><span class="Apple-converted-space">  </span>if(!S.remote){</p>
+<p class="p1"><span class="Apple-converted-space">    </span>try{S.jokes=JSON.parse(ls("jr_jokes")||"[]")}catch(e){S.jokes=[]}</p>
+<p class="p1"><span class="Apple-converted-space">    </span>try{S.votes[S.me]=JSON.parse(ls("jr_votes")||"{}")}catch(e){}</p>
+<p class="p1"><span class="Apple-converted-space">    </span>S.loaded=true;render();return;</p>
+<p class="p1"><span class="Apple-converted-space">  </span>}</p>
+<p class="p1"><span class="Apple-converted-space">  </span>await pull();setInterval(pull,8000);</p>
+<p class="p1">}</p>
+<p class="p1">function typing(){var a=document.activeElement;return a&amp;&amp;a.tagName==="TEXTAREA"}</p>
+<p class="p1">async function castVote(id,v){</p>
+<p class="p1"><span class="Apple-converted-space">  </span>var mv=Object.assign({},myVotes());mv[id]=v;S.votes[S.me]=mv;</p>
+<p class="p1"><span class="Apple-converted-space">  </span>if(S.remote){try{await api("POST","votes",JSON.stringify({uid:S.me,joke_id:id,v:v}),{Prefer:"resolution=merge-duplicates,return=minimal"})}catch(e){}}</p>
+<p class="p1"><span class="Apple-converted-space">  </span>else ls("jr_votes",JSON.stringify(mv));</p>
+<p class="p1">}</p>
+<p class="p1">async function addJoke(text){</p>
+<p class="p1"><span class="Apple-converted-space">  </span>if(S.remote){await api("POST","jokes",JSON.stringify({text:text,uid:S.me}),{Prefer:"return=minimal"});await pull()}</p>
+<p class="p1"><span class="Apple-converted-space">  </span>else{S.jokes.unshift({id:"l"+Date.now(),text:text,uid:S.me,createdAt:Date.now()});ls("jr_jokes",JSON.stringify(S.jokes))}</p>
+<p class="p1">}</p>
+<p class="p2"><br></p>
+<p class="p1">/* ---- Comedian ---- */</p>
+<p class="p1">function viewComedian(){</p>
+<p class="p1"><span class="Apple-converted-space">  </span>var mine=S.jokes.filter(function(j){return j.uid===S.me});</p>
+<p class="p1"><span class="Apple-converted-space">  </span>var h='&lt;div class="wrap"&gt;&lt;textarea id="jt" maxlength="400" aria-label="Joke"&gt;'+esc(S.draft)+'&lt;/textarea&gt;&lt;div class="cur" id="cur"&gt;&lt;/div&gt;&lt;/div&gt;&lt;button class="go" id="go"&gt;Post&lt;/button&gt;&lt;h2&gt;History&lt;/h2&gt;';</p>
+<p class="p1"><span class="Apple-converted-space">  </span>if(!mine.length)h+='&lt;div class="none"&gt;No jokes yet&lt;/div&gt;';</p>
+<p class="p1"><span class="Apple-converted-space">  </span>mine.forEach(function(j){</p>
+<p class="p1"><span class="Apple-converted-space">    </span>var s=stats(j.id),f=s.t?Math.round(s.f/s.t*100):0,n=s.t?100-f:0;</p>
+<p class="p1"><span class="Apple-converted-space">    </span>h+='&lt;div class="row"&gt;&lt;div class="t"&gt;'+esc(j.text)+'&lt;/div&gt;'+</p>
+<p class="p1"><span class="Apple-converted-space">      </span>'&lt;div class="pct"&gt;&lt;span&gt;'+(s.t?f+'%':'—')+'&lt;/span&gt;&lt;span&gt;'+(s.t?n+'%':'')+'&lt;/span&gt;&lt;/div&gt;'+</p>
+<p class="p1"><span class="Apple-converted-space">      </span>'&lt;div class="bar"&gt;&lt;i style="width:'+f+'%"&gt;&lt;/i&gt;&lt;/div&gt;'+</p>
+<p class="p1"><span class="Apple-converted-space">      </span>'&lt;div class="meta"&gt;&lt;span&gt;'+s.f+' funny&lt;/span&gt;&lt;span&gt;'+s.n+' not&lt;/span&gt;&lt;/div&gt;&lt;/div&gt;';</p>
+<p class="p1"><span class="Apple-converted-space">  </span>});</p>
+<p class="p1"><span class="Apple-converted-space">  </span>main.innerHTML=h;</p>
+<p class="p1"><span class="Apple-converted-space">  </span>var jt=$("#jt"),cur=$("#cur");</p>
+<p class="p1"><span class="Apple-converted-space">  </span>function sync(){cur.classList.toggle("hide",jt.value.length&gt;0);jt.classList.toggle("e",!jt.value.length)}</p>
+<p class="p1"><span class="Apple-converted-space">  </span>jt.oninput=function(){S.draft=jt.value;sync()};sync();jt.focus();</p>
+<p class="p1"><span class="Apple-converted-space">  </span>$("#go").onclick=async function(){</p>
+<p class="p1"><span class="Apple-converted-space">    </span>var t=jt.value.trim();if(t.length&lt;3){jt.focus();return}</p>
+<p class="p1"><span class="Apple-converted-space">    </span>var b=$("#go");b.disabled=true;</p>
+<p class="p1"><span class="Apple-converted-space">    </span>try{await addJoke(t);S.draft="";render()}catch(e){b.disabled=false}</p>
+<p class="p1"><span class="Apple-converted-space">  </span>};</p>
+<p class="p1">}</p>
+<p class="p2"><br></p>
+<p class="p1">/* ---- Rater ---- */</p>
+<p class="p1">function viewRater(){</p>
+<p class="p1"><span class="Apple-converted-space">  </span>var mv=myVotes();</p>
+<p class="p1"><span class="Apple-converted-space">  </span>var deck=S.jokes.filter(function(j){return mv[j.id]===undefined&amp;&amp;(S.test||j.uid!==S.me)});</p>
+<p class="p1"><span class="Apple-converted-space">  </span>var rk=S.rk||(S.rk={});</p>
+<p class="p1"><span class="Apple-converted-space">  </span>deck.forEach(function(j){if(rk[j.id]===undefined)rk[j.id]=Math.random()});</p>
+<p class="p1"><span class="Apple-converted-space">  </span>deck.sort(function(a,b){return (a.id===S.cur?-1:b.id===S.cur?1:0)||rk[a.id]-rk[b.id]});</p>
+<p class="p1"><span class="Apple-converted-space">  </span>if(deck.length)S.cur=deck[0].id;</p>
+<p class="p1"><span class="Apple-converted-space">  </span>var quick='';$("#foot").innerHTML='&lt;button class="quick" id="qb"&gt;+ Joke&lt;/button&gt;&lt;button class="quick" id="tb" style="border-style:dashed;font-size:12px"&gt;Test: '+(S.test?'on':'off')+'&lt;/button&gt;';$("#qb").onclick=openSheet;</p>
+<p class="p1"><span class="Apple-converted-space">  </span>if(!S.loaded){main.innerHTML='&lt;div class="empty"&gt;⏳&lt;/div&gt;';return}</p>
+<p class="p1"><span class="Apple-converted-space">  </span>if(!deck.length){main.innerHTML='&lt;div class="empty"&gt;&lt;/div&gt;'+quick;$("#qb").onclick=openSheet;return}</p>
+<p class="p1"><span class="Apple-converted-space">  </span>var top=deck[0],next=deck[1];</p>
+<p class="p1"><span class="Apple-converted-space">  </span>main.innerHTML='&lt;div class="deck"&gt;'+(next?'&lt;div class="card back"&gt;&lt;div class="txt"&gt;'+esc(next.text)+'&lt;/div&gt;&lt;/div&gt;':"")+</p>
+<p class="p1"><span class="Apple-converted-space">    </span>'&lt;div class="card" id="card"&gt;&lt;span class="stamp l"&gt;NOPE&lt;/span&gt;&lt;span class="stamp r"&gt;LOL&lt;/span&gt;&lt;div class="txt"&gt;'+esc(top.text)+'&lt;/div&gt;&lt;/div&gt;&lt;/div&gt;'+</p>
+<p class="p1"><span class="Apple-converted-space">    </span>'&lt;div class="btns"&gt;&lt;button class="no" id="bNo" aria-label="Not funny"&gt;😐&lt;/button&gt;&lt;button class="yes" id="bYes" aria-label="Funny"&gt;😂&lt;/button&gt;&lt;/div&gt;'+quick;</p>
+<p class="p1"><span class="Apple-converted-space">  </span>$("#qb").onclick=openSheet;</p>
+<p class="p1"><span class="Apple-converted-space">  </span>var card=$("#card"),sl=card.querySelector(".l"),sr=card.querySelector(".r"),sx=0,dx=0,drag=false;</p>
+<p class="p1"><span class="Apple-converted-space">  </span>function setX(x){card.style.transform="translateX("+x+"px) rotate("+(x/18)+"deg)";sr.style.opacity=Math.max(0,Math.min(1,x/90));sl.style.opacity=Math.max(0,Math.min(1,-x/90))}</p>
+<p class="p1"><span class="Apple-converted-space">  </span>function fling(d){</p>
+<p class="p1"><span class="Apple-converted-space">    </span>busy=true;card.style.transition="transform .3s ease,opacity .3s";</p>
+<p class="p1"><span class="Apple-converted-space">    </span>card.style.transform="translateX("+(d*520)+"px) rotate("+(d*30)+"deg)";card.style.opacity="0";</p>
+<p class="p1"><span class="Apple-converted-space">    </span>castVote(top.id,d&gt;0?1:0);</p>
+<p class="p1"><span class="Apple-converted-space">    </span>setTimeout(function(){busy=false;render()},280);</p>
+<p class="p1"><span class="Apple-converted-space">  </span>}</p>
+<p class="p1"><span class="Apple-converted-space">  </span>card.addEventListener("pointerdown",function(e){drag=true;sx=e.clientX;card.setPointerCapture(e.pointerId);card.style.transition="none"});</p>
+<p class="p1"><span class="Apple-converted-space">  </span>card.addEventListener("pointermove",function(e){if(!drag)return;dx=e.clientX-sx;setX(dx)});</p>
+<p class="p1"><span class="Apple-converted-space">  </span>function end(){if(!drag)return;drag=false;if(dx&gt;100)fling(1);else if(dx&lt;-100)fling(-1);else{card.style.transition="transform .2s";setX(0)}dx=0}</p>
+<p class="p1"><span class="Apple-converted-space">  </span>card.addEventListener("pointerup",end);card.addEventListener("pointercancel",end);</p>
+<p class="p1"><span class="Apple-converted-space">  </span>$("#bYes").onclick=function(){if(!busy){sr.style.opacity=1;fling(1)}};</p>
+<p class="p1"><span class="Apple-converted-space">  </span>$("#bNo").onclick=function(){if(!busy){sl.style.opacity=1;fling(-1)}};</p>
+<p class="p1">}</p>
+<p class="p2"><br></p>
+<p class="p1">/* ---- quick submit ---- */</p>
+<p class="p1">var sheet=$("#sheet");</p>
+<p class="p1">function openSheet(){sheet.classList.add("open");$("#qt").focus()}</p>
+<p class="p1">function closeSheet(){sheet.classList.remove("open");$("#qt").blur()}</p>
+<p class="p1">sheet.addEventListener("click",function(e){if(e.target===sheet)closeSheet()});</p>
+<p class="p1">$("#qg").onclick=async function(){</p>
+<p class="p1"><span class="Apple-converted-space">  </span>var t=$("#qt").value.trim();if(t.length&lt;3)return;</p>
+<p class="p1"><span class="Apple-converted-space">  </span>var b=$("#qg");b.disabled=true;</p>
+<p class="p1"><span class="Apple-converted-space">  </span>try{await addJoke(t);$("#qt").value="";closeSheet()}catch(e){}</p>
+<p class="p1"><span class="Apple-converted-space">  </span>b.disabled=false;</p>
+<p class="p1">};</p>
+<p class="p2"><br></p>
+<p class="p1">/* ---- nav ---- */</p>
+<p class="p1">function render(){</p>
+<p class="p1"><span class="Apple-converted-space">  </span>$("#nC").classList.toggle("on",S.mode==="comedian");</p>
+<p class="p1"><span class="Apple-converted-space">  </span>$("#nR").classList.toggle("on",S.mode==="rater");</p>
+<p class="p1"><span class="Apple-converted-space">  </span>if(S.mode==="comedian"){$("#foot").innerHTML="";viewComedian()}else viewRater();</p>
+<p class="p1">}</p>
+<p class="p1">$("#nC").onclick=function(){S.mode="comedian";render()};</p>
+<p class="p1">$("#nR").onclick=function(){S.mode="rater";render()};</p>
+<p class="p1">$("#foot").addEventListener("click",function(e){if(e.target.id==="tb"){S.test=!S.test;render()}});</p>
+<p class="p1">render();init();</p>
+<p class="p1">})();</p>
+<p class="p1">&lt;/script&gt;</p>
+<p class="p1">&lt;/body&gt;</p>
+<p class="p1">&lt;/html&gt;</p>
 </body>
 </html>
