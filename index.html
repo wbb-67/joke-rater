@@ -17,6 +17,8 @@ create policy "post jokes" on jokes for insert with check (true);
 create policy "read votes" on votes for select using (true);
 create policy "cast votes" on votes for insert with check (true);
 create policy "change votes" on votes for update using (true) with check (true);
+create policy "delete own jokes" on jokes for delete using (uid = (current_setting('request.headers', true)::json->>'x-uid'));
+grant delete on jokes to anon;
 -->
 
 <style>
@@ -55,6 +57,8 @@ h2{font-size:14px;letter-spacing:1px;text-transform:uppercase;color:var(--muted)
 .bar i{display:block;height:100%;background:var(--grad)}
 .meta{display:flex;justify-content:space-between;font-size:13px;font-weight:700;color:var(--muted)}
 .none{text-align:center;color:var(--muted);padding:20px}
+.dl{text-align:right;margin-top:4px}
+.del{background:none;border:0;padding:4px 0;color:var(--muted);font:700 12px "Trebuchet MS","Segoe UI",system-ui,sans-serif;text-decoration:underline;cursor:pointer}
 /* rater */
 .deck{position:relative;height:min(52vh,380px);margin:4px 0 18px;touch-action:pan-y}
 .card{position:absolute;inset:0;background:var(--surface);border-radius:24px;box-shadow:var(--shadow);border:2px solid var(--line);padding:24px 20px;display:flex;align-items:center;justify-content:center;text-align:center;user-select:none;cursor:grab;will-change:transform}
@@ -140,6 +144,15 @@ async function castVote(id,v){
   if(S.remote){try{await api("POST","votes",JSON.stringify({uid:S.me,joke_id:id,v:v}),{Prefer:"resolution=merge-duplicates,return=minimal"})}catch(e){}}
   else ls("jr_votes",JSON.stringify(mv));
 }
+async function delJoke(id){
+  if(S.remote){
+    var r=await api("DELETE","jokes?id=eq."+encodeURIComponent(id),null,{"x-uid":S.me,Prefer:"return=representation"});
+    if(!r||!r.length)throw new Error("not deleted");
+  }
+  S.jokes=S.jokes.filter(function(j){return j.id!==id});
+  if(!S.remote)ls("jr_jokes",JSON.stringify(S.jokes));
+  else await pull();
+}
 async function addJoke(text){
   if(S.remote){await api("POST","jokes",JSON.stringify({text:text,uid:S.me}),{Prefer:"return=minimal"});await pull()}
   else{S.jokes.unshift({id:"l"+Date.now(),text:text,uid:S.me,createdAt:Date.now()});ls("jr_jokes",JSON.stringify(S.jokes))}
@@ -155,9 +168,15 @@ function viewComedian(){
     h+='<div class="row"><div class="t">'+esc(j.text)+'</div>'+
       '<div class="pct"><span>'+(s.t?f+'%':'—')+'</span><span>'+(s.t?n+'%':'')+'</span></div>'+
       '<div class="bar"><i style="width:'+f+'%"></i></div>'+
-      '<div class="meta"><span>'+s.f+' funny</span><span>'+s.n+' not</span></div></div>';
+      '<div class="meta"><span>'+s.f+' funny</span><span>'+s.n+' not</span></div>'+
+      '<div class="dl"><button class="del" data-id="'+esc(j.id)+'">Delete</button></div></div>';
   });
   main.innerHTML=h;
+  main.querySelectorAll(".del").forEach(function(b){b.onclick=async function(){
+    if(!confirm("Delete this joke?"))return;
+    try{await delJoke(b.dataset.id)}catch(e){alert("Couldn’t delete that joke.")}
+    render();
+  }});
   var jt=$("#jt"),cur=$("#cur");
   function sync(){cur.classList.toggle("hide",jt.value.length>0);jt.classList.toggle("e",!jt.value.length)}
   jt.oninput=function(){S.draft=jt.value;sync()};sync();jt.focus();
