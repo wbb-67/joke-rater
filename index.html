@@ -59,6 +59,7 @@ h2{font-size:14px;letter-spacing:1px;text-transform:uppercase;color:var(--muted)
 .none{text-align:center;color:var(--muted);padding:20px}
 .err{color:var(--red);font-weight:700;font-size:13px;text-align:center;margin-top:8px}
 .err:empty{display:none}
+.help{text-align:center;color:var(--muted);font-weight:700;font-size:13px;margin:8px 0 0}
 .dl{text-align:right;margin-top:4px}
 .del{background:none;border:0;padding:4px 0;color:var(--muted);font:700 12px "Trebuchet MS","Segoe UI",system-ui,sans-serif;text-decoration:underline;cursor:pointer}
 /* rater */
@@ -118,7 +119,7 @@ async function api(method,path,body,extra){
   if(CFG.KEY.indexOf("eyJ")===0)h.Authorization="Bearer "+CFG.KEY; /* legacy JWT keys only */
   if(extra)for(var k in extra)h[k]=extra[k];
   var r=await fetch(CFG.URL.replace(/\/$/,"")+"/rest/v1/"+path,{method:method,headers:h,body:body});
-  if(!r.ok)throw new Error("api "+r.status);
+  if(!r.ok){var tx="";try{tx=await r.text()}catch(x){}throw new Error("api "+r.status+(tx?" "+tx.slice(0,140):""))}
   var t=await r.text();return t?JSON.parse(t):null;
 }
 async function pull(){
@@ -131,15 +132,38 @@ async function pull(){
   }catch(e){}
   S.loaded=true;if(!busy&&!typing())render();
 }
+function logVisit(){
+  try{
+    var q=new URLSearchParams(location.search);
+    if(q.get("owner")==="1")ls("jr_owner","1");
+    if(q.get("owner")==="0")ls("jr_owner","0");
+    if(ls("jr_owner")==="1")return;
+    var d=new Date(),today=d.getFullYear()+"-"+(d.getMonth()+1)+"-"+d.getDate();
+    if(ls("jr_logged")===today)return;
+    api("POST","visits",JSON.stringify({uid:S.me}),{Prefer:"resolution=ignore-duplicates,return=minimal"})
+      .then(function(){ls("jr_logged",today)}).catch(function(){});
+  }catch(e){}
+}
+function track(){
+  try{
+    if(!S.remote||ls("jr_notrack"))return;
+    var d=new Date().toLocaleDateString("en-CA",{timeZone:"America/New_York"});
+    if(ls("jr_seen")===d)return;
+    api("POST","visits",JSON.stringify({uid:S.me}),{Prefer:"return=minimal"})
+      .then(function(){ls("jr_seen",d)})
+      .catch(function(e){if(String(e&&e.message).indexOf("409")>-1)ls("jr_seen",d)});
+  }catch(e){}
+}
 async function init(){
   S.me=ls("jr_uid")||newId();ls("jr_uid",S.me);
   S.remote=!!(CFG.URL&&CFG.KEY);
+  if(S.remote)logVisit();
   if(!S.remote){
     try{S.jokes=JSON.parse(ls("jr_jokes")||"[]")}catch(e){S.jokes=[]}
     try{S.votes[S.me]=JSON.parse(ls("jr_votes")||"{}")}catch(e){}
     S.loaded=true;render();return;
   }
-  await pull();setInterval(pull,8000);
+  track();await pull();setInterval(pull,8000);
 }
 function typing(){var a=document.activeElement;return a&&a.tagName==="TEXTAREA"}
 async function castVote(id,v){
@@ -222,7 +246,26 @@ function overlap(a,b){
   for(w in sa){ka++;if(sb[w])i++}for(w in sb)kb++;
   return{contain:ka?i/ka:0,jac:(ka+kb-i)?i/(ka+kb-i):0};
 }
+var BADW=Object.create(null);
+("fuck fucks fucked fucking fucker fuckers motherfucker motherfuckers fck fuk fuc fk shit shits shitty shitting bullshit sht shyt bullsht bitch bitches bitchy biatch btch bastard bastards asshole assholes ahole arsehole dumbass jackass dick dicks dickhead pussy pussies cunt cunts twat wank wanker whore whores slut sluts piss pissed pissing tits porn porno penis vagina boner blowjob handjob dildo orgasm cum douche douchebag wtf stfu nigger niggers nigga niggas faggot faggots fag fags retard retarded tranny spic kike chink").split(" ").forEach(function(w){BADW[w]=1});
+var STEMS=["fuck","shit","bitch","cunt","whore","slut"];
+try{fetch("blocked-words.json").then(function(r){return r.ok?r.json():[]}).then(function(a){
+  if(Array.isArray(a))a.forEach(function(x){if(typeof x==="string"&&x.trim())BADW[x.trim().toLowerCase()]=1});
+}).catch(function(){})}catch(e){}
+var LEET={"@":"a","$":"s","0":"o","1":"i","3":"e","4":"a","5":"s","7":"t"};
+function profane(text){
+  var x=text.toLowerCase().replace(/[@$013457]/g,function(c){return LEET[c]});
+  x=x.replace(/[\u2019']/g,"").replace(/\*/g,"").replace(/(.)\1{2,}/g,"$1");
+  if(/(^|[^a-z])f[\s.\-_]{1,2}u[\s.\-_]{1,2}c[\s.\-_]{1,2}k/.test(x)||/(^|[^a-z])s[\s.\-_]{1,2}h[\s.\-_]{1,2}i[\s.\-_]{1,2}t/.test(x))return true;
+  var w=x.split(/[^a-z]+/).filter(Boolean);
+  for(var i=0;i<w.length;i++){
+    if(BADW[w[i]])return true;
+    for(var j=0;j<STEMS.length;j++)if(w[i].indexOf(STEMS[j])===0)return true;
+  }
+  return false;
+}
 function check(text){
+  if(profane(text))return "Clean humor only. No profanity.";
   var t=toks(text);if(t.length<3)return null;
   for(var i=0;i<BT.length;i++){
     if(BT[i].length>=5&&overlap(BT[i],t).contain>=0.8)return "That one\u2019s a classic. Try something original.";
@@ -257,9 +300,10 @@ function viewComedian(){
   jt.oninput=function(){S.draft=jt.value;sync();$("#err").textContent=""};sync();jt.focus();
   $("#go").onclick=async function(){
     var t=jt.value.trim();if(t.length<3){jt.focus();return}
-    var bad=check(t);if(bad){$("#err").textContent=bad;return}
-    var b=$("#go");b.disabled=true;
-    try{await addJoke(t);S.draft="";render()}catch(e){b.disabled=false}
+    var bad=null;try{bad=check(t)}catch(x){}
+    if(bad){$("#err").textContent=bad;return}
+    var b=$("#go");b.disabled=true;$("#err").textContent="";
+    try{await addJoke(t);S.draft="";render()}catch(e){b.disabled=false;$("#err").textContent="Couldn’t post ("+((e&&e.message)||"error")+"). Try again."}
   };
 }
 
@@ -275,7 +319,7 @@ function viewRater(){
   if(!S.loaded){main.innerHTML='<div class="empty">⏳</div>';return}
   if(!deck.length){main.innerHTML='<div class="empty"></div>'+quick;$("#qb").onclick=openSheet;return}
   var top=deck[0],next=deck[1];
-  main.innerHTML='<div class="deck">'+(next?'<div class="card back"><div class="txt">'+esc(next.text)+'</div></div>':"")+
+  main.innerHTML='<p class="help" style="margin:0 0 12px">Swipe right if it made you laugh. Left if it didn’t.</p><div class="deck">'+(next?'<div class="card back"><div class="txt">'+esc(next.text)+'</div></div>':"")+
     '<div class="card" id="card"><span class="stamp l">NOPE</span><span class="stamp r">LOL</span><div class="txt">'+esc(top.text)+'</div></div></div>'+
     '<div class="btns"><button class="no" id="bNo" aria-label="Not funny">😐</button><button class="yes" id="bYes" aria-label="Funny">😂</button></div>'+quick;
   $("#qb").onclick=openSheet;
@@ -305,7 +349,7 @@ $("#qg").onclick=async function(){
   var t=$("#qt").value.trim();if(t.length<3)return;
   var bad=check(t);if(bad){$("#qerr").textContent=bad;return}
   var b=$("#qg");b.disabled=true;
-  try{await addJoke(t);$("#qt").value="";closeSheet()}catch(e){}
+  try{await addJoke(t);$("#qt").value="";closeSheet()}catch(e){$("#qerr").textContent="Couldn’t post ("+((e&&e.message)||"error")+")"}
   b.disabled=false;
 };
 
