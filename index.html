@@ -59,6 +59,27 @@ h2{font-size:14px;letter-spacing:1px;text-transform:uppercase;color:var(--muted)
 .none{text-align:center;color:var(--muted);padding:20px}
 .err{color:var(--red);font-weight:700;font-size:13px;text-align:center;margin-top:8px}
 .err:empty{display:none}
+body.authing nav,body.authing #foot{display:none}
+.auth{max-width:360px;margin:7vh auto 0;text-align:center}
+.auth input{width:100%;padding:14px;border:2px solid var(--line);border-radius:14px;background:var(--surface);color:var(--ink);font-size:17px;font-weight:600;margin:0 0 10px;font-family:inherit;text-align:center}
+.auth input:focus{border-color:var(--orange);outline:none}
+.auth .seg{display:flex;margin-bottom:18px}
+.auth .seg button{flex:1;border:2px solid var(--line);background:var(--surface);color:var(--muted);padding:10px 6px;font:800 14px "Trebuchet MS","Segoe UI",system-ui,sans-serif;cursor:pointer}
+.auth .seg button:first-child{border-radius:999px 0 0 999px}
+.auth .seg button:last-child{border-radius:0 999px 999px 0}
+.auth .seg button.on{background:var(--grad);color:#fff;border-color:transparent}
+.auth .help{margin:-4px 0 12px}
+.alinks{display:flex;justify-content:space-between;margin-top:12px}
+.alinks button,.acct button{background:none;border:0;color:var(--red);font:800 13px "Trebuchet MS","Segoe UI",system-ui,sans-serif;text-decoration:underline;cursor:pointer;padding:4px}
+.acct{text-align:center;color:var(--muted);font-size:13px;margin-top:22px}
+.lb h2{margin:0 0 12px}
+.lb .r{display:flex;align-items:center;gap:12px;background:var(--surface);border:2px solid var(--line);border-radius:16px;padding:12px 14px;margin-bottom:10px}
+.lb .r.me{border-color:var(--orange);box-shadow:var(--shadow)}
+.lb .n{flex:none;width:34px;height:34px;border-radius:50%;background:var(--grad);color:#fff;font-weight:900;display:flex;align-items:center;justify-content:center;font-size:16px}
+.lb .u{flex:1;min-width:0;font-weight:800;font-size:16px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.lb .u small{display:block;font-weight:700;font-size:12px;color:var(--muted)}
+.lb .p{text-align:right;font-weight:900;font-size:24px;color:var(--red);line-height:1}
+.lb .p small{display:block;font-weight:700;font-size:12px;color:var(--muted);margin-top:3px}
 .help{text-align:center;color:var(--muted);font-weight:700;font-size:13px;margin:8px 0 0}
 .dl{text-align:right;margin-top:4px}
 .del{background:none;border:0;padding:4px 0;color:var(--muted);font:700 12px "Trebuchet MS","Segoe UI",system-ui,sans-serif;text-decoration:underline;cursor:pointer}
@@ -93,7 +114,7 @@ h2{font-size:14px;letter-spacing:1px;text-transform:uppercase;color:var(--muted)
   <header>Joke Rater</header>
   <main id="main"></main>
   <div id="foot"></div>
-  <nav><button id="nC">Comedian</button><button id="nR">Rater</button></nav>
+  <nav><button id="nC">Comedian</button><button id="nR">Rater</button><button id="nL" style="display:none">Leaders</button></nav>
 </div>
 <div class="sheet" id="sheet"><div class="in">
   <textarea id="qt" maxlength="400" placeholder="Your joke…"></textarea>
@@ -112,11 +133,48 @@ function myVotes(){return S.votes[S.me]||{}}
 function stats(id){var f=0,n=0;for(var u in S.votes){var v=S.votes[u][id];if(v===1)f++;else if(v===0)n++}return{f:f,n:n,t:f+n}}
 
 var CFG={URL:"https://clvlhckmdyshdovouxus.supabase.co",KEY:"sb_publishable_kwGKSuyy4xOn-tMDsx0m0A_FNslTmAK"}; /* paste your Supabase Project URL and anon key here to share jokes between everyone */
+/* Leaders tab. false = hidden from everyone. Set to true when you are ready to release it.
+   To preview it only in your own browser while it is hidden, open the site with ?leaderboard=1
+   (and ?leaderboard=0 to turn the preview off). */
+var FEATURES={leaderboard:false};
+(function(){try{var q=new URLSearchParams(location.search).get("leaderboard");if(q==="1")localStorage.setItem("jr_lb","1");if(q==="0")localStorage.removeItem("jr_lb")}catch(e){}})();
+function leaderboardOn(){return !!FEATURES.leaderboard||ls("jr_lb")==="1"}
 function ls(k,v){try{if(v===undefined)return localStorage.getItem(k);localStorage.setItem(k,v)}catch(e){return null}}
 function newId(){return (window.crypto&&crypto.randomUUID)?crypto.randomUUID():"u"+Math.random().toString(36).slice(2)+Date.now().toString(36)}
-async function api(method,path,body,extra){
+var AUTH={tok:null,rt:null,exp:0,uid:null};
+S.authed=false;S.username="";S.poll=null;
+function saveSess(r){
+  AUTH.tok=r.access_token;AUTH.rt=r.refresh_token;AUTH.exp=Date.now()+(r.expires_in||3600)*1000;
+  if(r.user&&r.user.id)AUTH.uid=r.user.id;
+  ls("jr_sess",JSON.stringify({tok:AUTH.tok,rt:AUTH.rt,exp:AUTH.exp,uid:AUTH.uid}));
+}
+async function authCall(path,body,token){
   var h={apikey:CFG.KEY,"Content-Type":"application/json"};
-  if(CFG.KEY.indexOf("eyJ")===0)h.Authorization="Bearer "+CFG.KEY; /* legacy JWT keys only */
+  if(token)h.Authorization="Bearer "+token;
+  var r=await fetch(CFG.URL.replace(/\/$/,"")+"/auth/v1/"+path,{method:"POST",headers:h,body:JSON.stringify(body||{})});
+  var t="",j=null;try{t=await r.text();j=t?JSON.parse(t):null}catch(x){}
+  if(!r.ok){var e=new Error((j&&(j.msg||j.message||j.error_description))||("auth "+r.status));e.status=r.status;e.code=j&&(j.error_code||j.code);throw e}
+  return j;
+}
+function signOutLocal(){
+  AUTH.tok=null;AUTH.rt=null;AUTH.exp=0;AUTH.uid=null;ls("jr_sess",null);
+  clearInterval(S.poll);S.lb=null;S.lbErr=null;S.authed=false;S.username="";S.jokes=[];S.votes={};S.loaded=false;S.me="local";
+  A.step="user";A.err="";render();
+}
+var refreshing=null;
+function ensureFresh(){
+  if(!AUTH.tok||AUTH.exp-Date.now()>60000)return Promise.resolve();
+  if(!refreshing)refreshing=authCall("token?grant_type=refresh_token",{refresh_token:AUTH.rt})
+    .then(function(r){saveSess(r)})
+    .catch(function(e){if(e&&(e.status===400||e.status===401||e.status===403))signOutLocal()})
+    .then(function(){refreshing=null});
+  return refreshing;
+}
+async function api(method,path,body,extra){
+  await ensureFresh();
+  var h={apikey:CFG.KEY,"Content-Type":"application/json"};
+  var tok=AUTH.tok||(CFG.KEY.indexOf("eyJ")===0?CFG.KEY:null); /* legacy JWT keys work as a bearer too */
+  if(tok)h.Authorization="Bearer "+tok;
   if(extra)for(var k in extra)h[k]=extra[k];
   var r=await fetch(CFG.URL.replace(/\/$/,"")+"/rest/v1/"+path,{method:method,headers:h,body:body});
   if(!r.ok){var tx="";try{tx=await r.text()}catch(x){}throw new Error("api "+r.status+(tx?" "+tx.slice(0,140):""))}
@@ -132,38 +190,41 @@ async function pull(){
   }catch(e){}
   S.loaded=true;if(!busy&&!typing())render();
 }
-function logVisit(){
+function track(){
   try{
     var q=new URLSearchParams(location.search);
     if(q.get("owner")==="1")ls("jr_owner","1");
     if(q.get("owner")==="0")ls("jr_owner","0");
-    if(ls("jr_owner")==="1")return;
-    var d=new Date(),today=d.getFullYear()+"-"+(d.getMonth()+1)+"-"+d.getDate();
-    if(ls("jr_logged")===today)return;
-    api("POST","visits",JSON.stringify({uid:S.me}),{Prefer:"resolution=ignore-duplicates,return=minimal"})
-      .then(function(){ls("jr_logged",today)}).catch(function(){});
+    if(!S.remote||!S.authed||ls("jr_notrack")||ls("jr_owner")==="1")return;
+    var d=new Date().toLocaleDateString("en-CA",{timeZone:"America/New_York"}),key=d+"|"+S.me;
+    if(ls("jr_seen")===key)return;
+    api("POST","visits",JSON.stringify({uid:S.me}),{Prefer:"return=minimal"})
+      .then(function(){ls("jr_seen",key)})
+      .catch(function(e){if(String(e&&e.message).indexOf("409")>-1)ls("jr_seen",key)});
   }catch(e){}
 }
-function track(){
-  try{
-    if(!S.remote||ls("jr_notrack"))return;
-    var d=new Date().toLocaleDateString("en-CA",{timeZone:"America/New_York"});
-    if(ls("jr_seen")===d)return;
-    api("POST","visits",JSON.stringify({uid:S.me}),{Prefer:"return=minimal"})
-      .then(function(){ls("jr_seen",d)})
-      .catch(function(e){if(String(e&&e.message).indexOf("409")>-1)ls("jr_seen",d)});
-  }catch(e){}
+async function afterSignIn(){
+  S.me=AUTH.uid;S.authed=true;S.jokes=[];S.votes={};S.loaded=false;
+  render();
+  try{var pr=await api("GET","profiles?select=username&id=eq."+encodeURIComponent(AUTH.uid));if(pr&&pr[0]&&pr[0].username)S.username=pr[0].username}catch(e){}
+  track();await pull();
+  clearInterval(S.poll);S.poll=setInterval(pull,8000);
+  if(S.mode==="comedian")render();
 }
 async function init(){
-  S.me=ls("jr_uid")||newId();ls("jr_uid",S.me);
   S.remote=!!(CFG.URL&&CFG.KEY);
-  if(S.remote)logVisit();
   if(!S.remote){
+    S.me=ls("jr_uid")||newId();ls("jr_uid",S.me);
     try{S.jokes=JSON.parse(ls("jr_jokes")||"[]")}catch(e){S.jokes=[]}
     try{S.votes[S.me]=JSON.parse(ls("jr_votes")||"{}")}catch(e){}
     S.loaded=true;render();return;
   }
-  track();await pull();setInterval(pull,8000);
+  var sv=null;try{sv=JSON.parse(ls("jr_sess")||"null")}catch(e){}
+  if(sv&&sv.tok&&sv.rt&&sv.uid){
+    AUTH.tok=sv.tok;AUTH.rt=sv.rt;AUTH.exp=sv.exp||0;AUTH.uid=sv.uid;S.me=sv.uid;S.authed=true;
+    await ensureFresh();
+    if(S.authed)await afterSignIn();
+  }else render();
 }
 function typing(){var a=document.activeElement;return a&&a.tagName==="TEXTAREA"}
 async function castVote(id,v){
@@ -276,6 +337,128 @@ function check(text){
   return null;
 }
 
+/* ---- sign in (username + optional password) ---- */
+/* Supabase needs an email-shaped login, so each username gets a private placeholder address.
+   No email is ever sent. Change EMAIL_DOMAIN only if sign-up says the address is invalid. */
+var EMAIL_DOMAIN="example.com";
+var A={mode:"in",step:"user",username:"",pw:"",pwMode:"pw",err:""};
+function synEmail(u){return u.toLowerCase()+"@"+EMAIL_DOMAIN}
+function openPw(u){return "open:"+u.toLowerCase()+":jokerater"} /* used for accounts with no password */
+function authMsg(e){
+  var m=String((e&&e.message)||""),c=String((e&&e.code)||"");
+  if(c==="user_already_exists"||/already registered|already been registered/i.test(m))return "That username is taken.";
+  if(c==="weak_password"||/password should|weak/i.test(m))return "Password needs 6 or more characters.";
+  if(c==="signup_disabled")return "Sign-ups are turned off.";
+  if(c==="email_address_invalid"||/email address.*invalid|invalid.*email/i.test(m))return "Sign-up isn’t ready yet. Try again later.";
+  if(e&&(e.status===429||/rate limit/i.test(m)||/rate_limit/.test(c)))return "Too many tries. Wait a minute and try again.";
+  if(/Failed to fetch|NetworkError/i.test(m))return "Can’t reach the server. Try again.";
+  return m||"Something went wrong.";
+}
+async function passwordLogin(un,pw){
+  try{return await authCall("token?grant_type=password",{email:synEmail(un),password:pw})}
+  catch(e){if(e&&(e.status===400||e.status===422)&&!/rate/i.test(String(e.message)))return null;throw e}
+}
+async function finishLogin(r,un){
+  saveSess(r);S.username=un;A.step="user";A.pw="";A.err="";
+  await afterSignIn();
+}
+function viewAuth(){
+  var locked=A.mode==="in"&&A.step==="pass";
+  var h='<div class="auth"><div class="seg"><button data-m="in" class="'+(A.mode==="in"?"on":"")+'">Sign in</button><button data-m="new" class="'+(A.mode==="new"?"on":"")+'">Create account</button></div>';
+  h+='<input id="au" placeholder="Username" maxlength="20" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false"'+(locked?" readonly":"")+' value="'+esc(A.username)+'">';
+  if(A.mode==="new"){
+    h+='<div class="help">3–20 letters, numbers or _</div>';
+    h+='<div class="seg"><button data-p="pw" class="'+(A.pwMode==="pw"?"on":"")+'">Password</button><button data-p="none" class="'+(A.pwMode==="none"?"on":"")+'">No password</button></div>';
+    if(A.pwMode==="pw")h+='<input id="ap" type="password" placeholder="Password (6+ characters)" autocomplete="new-password" value="'+esc(A.pw)+'"><div class="help">Passwords can’t be reset, so remember it.</div>';
+    else h+='<div class="help">Anyone who knows your username can sign in as you.</div>';
+    h+='<button class="go" id="asend">Create account</button>';
+  }else{
+    if(locked)h+='<input id="ap" type="password" placeholder="Password" autocomplete="current-password">';
+    h+='<button class="go" id="asend">'+(locked?"Sign in":"Continue")+'</button>';
+    if(locked)h+='<div class="alinks"><button id="aback">Back</button><span></span></div>';
+  }
+  h+='<div class="err" id="aerr">'+esc(A.err)+'</div></div>';
+  main.innerHTML=h;
+  function grab(){var u=$("#au"),p=$("#ap");if(u)A.username=u.value;if(p)A.pw=p.value}
+  main.querySelectorAll(".seg button[data-m]").forEach(function(b){b.onclick=function(){grab();A.mode=b.dataset.m;A.step="user";A.pw="";A.err="";viewAuth()}});
+  main.querySelectorAll(".seg button[data-p]").forEach(function(b){b.onclick=function(){grab();A.pwMode=b.dataset.p;A.pw="";A.err="";viewAuth()}});
+  var sd=$("#asend");
+  sd.onclick=function(){grab();if(A.mode==="new")createAccount();else if(A.step==="pass")signInWithPassword();else continueSignIn()};
+  main.querySelectorAll("input").forEach(function(i){i.addEventListener("keydown",function(ev){if(ev.key==="Enter")sd.click()})});
+  var bk=$("#aback");if(bk)bk.onclick=function(){A.step="user";A.pw="";A.err="";viewAuth()};
+  var pf=$("#ap");if(pf&&locked)pf.focus();
+}
+function busyBtn(t){var b=$("#asend");if(b){b.disabled=true;b.textContent=t}}
+async function continueSignIn(){
+  var un=(A.username||"").trim();
+  if(!/^[A-Za-z0-9_]{3,20}$/.test(un)){A.err="Enter your username.";return viewAuth()}
+  busyBtn("Checking…");
+  try{
+    var free=await api("POST","rpc/username_available",JSON.stringify({u:un}));
+    if(free!==false){A.err="No account with that username. Try Create account.";return viewAuth()}
+    var r=await passwordLogin(un,openPw(un));
+    if(r){await finishLogin(r,un);return}
+    A.step="pass";A.pw="";A.err="";
+  }catch(e){A.err=authMsg(e)}
+  viewAuth();
+}
+async function signInWithPassword(){
+  var un=(A.username||"").trim();
+  if(!A.pw){A.err="Enter your password.";return viewAuth()}
+  busyBtn("Signing in…");
+  try{
+    var r=await passwordLogin(un,A.pw);
+    if(!r){A.err="Wrong password.";A.pw="";return viewAuth()}
+    await finishLogin(r,un);return;
+  }catch(e){A.err=authMsg(e)}
+  viewAuth();
+}
+async function createAccount(){
+  var un=(A.username||"").trim();
+  if(!/^[A-Za-z0-9_]{3,20}$/.test(un)){A.err="Username: 3–20 letters, numbers or _.";return viewAuth()}
+  if(profane(un)){A.err="Pick a clean username.";return viewAuth()}
+  if(A.pwMode==="pw"&&A.pw.length<6){A.err="Password needs 6 or more characters.";return viewAuth()}
+  busyBtn("Creating…");
+  try{
+    var free=await api("POST","rpc/username_available",JSON.stringify({u:un}));
+    if(free===false){A.err="That username is taken.";return viewAuth()}
+    var r=await authCall("signup",{email:synEmail(un),password:A.pwMode==="pw"?A.pw:openPw(un),data:{username:un}});
+    if(!r||!r.access_token){A.err="Sign-up isn’t ready yet. (Owner: turn off “Confirm email” in Supabase.)";return viewAuth()}
+    await finishLogin(r,un);return;
+  }catch(e){A.err=authMsg(e)}
+  viewAuth();
+}
+function signOut(){
+  try{if(AUTH.tok)fetch(CFG.URL.replace(/\/$/,"")+"/auth/v1/logout",{method:"POST",headers:{apikey:CFG.KEY,Authorization:"Bearer "+AUTH.tok}}).catch(function(){})}catch(e){}
+  signOutLocal();
+}
+
+/* ---- Leaders ---- */
+function viewLeaders(){
+  $("#foot").innerHTML="";
+  var fresh=S.lb&&Date.now()-S.lbAt<30000;
+  if(!fresh&&!S.lbBusy&&S.remote){
+    S.lbBusy=true;
+    api("POST","rpc/get_leaderboard","{}").then(function(r){S.lb=r||[];S.lbErr=null;S.lbAt=Date.now()})
+      .catch(function(e){S.lbErr=/404|PGRST202/.test(String(e&&e.message))?"setup":"error";S.lbAt=Date.now()})
+      .then(function(){S.lbBusy=false;if(S.mode==="leaders")render()});
+  }
+  var h='<div class="lb"><h2>Top comedians</h2>';
+  if(!S.remote)h+='<div class="none">The leaderboard needs the shared app.</div>';
+  else if(S.lbErr==="setup")h+='<div class="none">Leaderboard isn’t set up yet.</div>';
+  else if(S.lbErr&&!S.lb)h+='<div class="none">Can’t load the leaderboard. Try again.</div>';
+  else if(!S.lb)h+='<div class="empty">⏳</div>';
+  else if(!S.lb.length)h+='<div class="none">No one has 5 ratings yet.</div>';
+  else{
+    S.lb.forEach(function(x,i){
+      var me=S.username&&x.username.toLowerCase()===S.username.toLowerCase();
+      h+='<div class="r'+(me?' me':'')+'"><div class="n">'+(i+1)+'</div><div class="u">@'+esc(x.username)+(me?' (you)':'')+'<small>'+x.jokes+' joke'+(x.jokes===1?'':'s')+' · '+x.ratings+' ratings</small></div><div class="p">'+Math.round(x.pct)+'%<small>'+x.funny+' laughs</small></div></div>';
+    });
+    h+='<p class="help" style="margin-top:14px">Ranked by % funny. Needs 5+ ratings.</p>';
+  }
+  main.innerHTML=h+'</div>';
+}
+
 /* ---- Comedian ---- */
 function viewComedian(){
   var mine=S.jokes.filter(function(j){return j.uid===S.me});
@@ -289,7 +472,9 @@ function viewComedian(){
       '<div class="meta"><span>'+s.f+' funny</span><span>'+s.n+' not</span></div>'+
       '<div class="dl"><button class="del" data-id="'+esc(j.id)+'">Delete</button></div></div>';
   });
+  if(S.remote&&S.authed)h+='<div class="acct">Signed in as <b>@'+esc(S.username||"")+'</b> · <button id="so">Sign out</button></div>';
   main.innerHTML=h;
+  var so=$("#so");if(so)so.onclick=signOut;
   main.querySelectorAll(".del").forEach(function(b){b.onclick=async function(){
     if(!confirm("Delete this joke?"))return;
     try{await delJoke(b.dataset.id)}catch(e){alert("Couldn’t delete that joke.")}
@@ -355,12 +540,21 @@ $("#qg").onclick=async function(){
 
 /* ---- nav ---- */
 function render(){
+  if(S.remote&&!S.authed){document.body.classList.add("authing");viewAuth();return}
+  document.body.classList.remove("authing");
+  var lbOn=leaderboardOn();
+  $("#nL").style.display=lbOn?"":"none";
+  if(!lbOn&&S.mode==="leaders")S.mode="rater";
   $("#nC").classList.toggle("on",S.mode==="comedian");
   $("#nR").classList.toggle("on",S.mode==="rater");
-  if(S.mode==="comedian"){$("#foot").innerHTML="";viewComedian()}else viewRater();
+  $("#nL").classList.toggle("on",S.mode==="leaders");
+  if(S.mode==="comedian"){$("#foot").innerHTML="";viewComedian()}
+  else if(S.mode==="leaders")viewLeaders();
+  else viewRater();
 }
 $("#nC").onclick=function(){S.mode="comedian";render()};
 $("#nR").onclick=function(){S.mode="rater";render()};
+$("#nL").onclick=function(){S.mode="leaders";S.lbAt=0;render()};
 $("#foot").addEventListener("click",function(e){if(e.target.id==="tb"){S.test=!S.test;render()}});
 render();init();
 })();
