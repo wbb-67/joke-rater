@@ -79,9 +79,7 @@ th{font-size:11px;letter-spacing:.8px;text-transform:uppercase;color:var(--muted
     <div class="hint hide" id="shint">Vote stats aren’t available yet. Run the latest analytics.sql in Supabase (SQL Editor), then refresh.</div>
     <div id="swrap">
       <div class="kpis" id="kpisS"></div>
-      <div class="card"><h2>Votes per day</h2><div id="chartS"></div><div class="legend" id="legS"></div></div>
       <div class="card"><h2>Average votes per rater, per day</h2><div id="chartR"></div><div class="legend" id="legR"></div></div>
-      <div class="card"><h2>Votes per person</h2><div id="buckets"></div></div>
       <div class="card"><h2>Votes by day</h2><div style="overflow-x:auto"><table id="tblS"></table></div><p class="muted" id="undated"></p></div>
     </div>
 
@@ -188,12 +186,7 @@ function render(data){
       kpi("Raters today",vt.p,"people who voted")+
       kpi("Votes per rater today",vt.p?fmt(vt.a):"–","average per person")+
       kpi("Votes per rater, all-time",fmt(avgAll),data.swipes_total+" votes from "+data.raters_total+" raters");
-    chart($("#chartS"),$("#legS"),vr.map(function(x){return{day:x.day,parts:[x.v]}}),[{name:"Votes",color:RED}],"Votes per day","votes");
     chart($("#chartR"),$("#legR"),vr.map(function(x){return{day:x.day,parts:[x.a]}}),[{name:"Average votes per rater",color:ORANGE}],"Average votes per rater per day","per rater");
-    var bk=data.rater_buckets||{},bl=[["1 vote",bk.one],["2–5 votes",bk.few],["6–20 votes",bk.some],["21+ votes",bk.many]];
-    var bmax=Math.max.apply(null,bl.map(function(x){return x[1]||0}).concat([1]));
-    $("#buckets").innerHTML=bl.map(function(x){var n=x[1]||0;return '<div class="brow"><span>'+x[0]+'</span><div class="bbar"><i style="width:'+Math.round(n/bmax*100)+'%"></i></div><b>'+n+'</b></div>'}).join("")+
-      '<p class="muted">People who cast this many votes, all-time. '+data.jokes_rated+' different jokes have been voted on.</p>';
     $("#tblS").innerHTML='<tr><th>Date</th><th>Votes</th><th>Raters</th><th>Avg per rater</th></tr>'+
       vr.slice().reverse().map(function(x){return '<tr><td>'+x.day+'</td><td>'+x.v+'</td><td>'+x.p+'</td><td>'+(x.p?fmt(x.a):'–')+'</td></tr>'}).join("");
     $("#undated").textContent=data.swipes_undated>0?data.swipes_undated+" earlier votes have no date. They count in the all-time numbers above but not in the daily charts.":"";
