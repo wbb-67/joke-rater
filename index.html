@@ -22,20 +22,28 @@ grant delete on jokes to anon;
 -->
 
 <style>
-:root{--bg:#fff4ea;--surface:#fff;--ink:#3a1208;--muted:#8a5a48;--orange:#ff8a1f;--red:#e5321b;--grad:linear-gradient(135deg,#ff9a2e,#e5321b);--line:#f6d9c4;--shadow:0 10px 26px rgba(229,50,27,.18);
+:root{--err:#e5321b;--track:#b98b78;--navon:rgba(90,10,0,.55);--overlay:rgba(40,8,0,.55);--bg:#fff4ea;--surface:#fff;--ink:#3a1208;--muted:#8a5a48;--orange:#ff8a1f;--red:#e5321b;--grad:linear-gradient(135deg,#ff9a2e,#e5321b);--line:#f6d9c4;--shadow:0 10px 26px rgba(229,50,27,.18);
 box-sizing:border-box;padding-top:env(safe-area-inset-top,0px)}
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#1d0b06;--surface:#2c120a;--ink:#ffeede;--muted:#d09a80;--line:#4a2316;--shadow:0 10px 26px rgba(0,0,0,.5)}}
 :root[data-theme="dark"]{--bg:#1d0b06;--surface:#2c120a;--ink:#ffeede;--muted:#d09a80;--line:#4a2316;--shadow:0 10px 26px rgba(0,0,0,.5)}
+/* Question Rater mode: blue and green */
+:root[data-mode="question"]{--bg:#eef7fc;--surface:#fff;--ink:#0d2438;--muted:#56788f;--orange:#1fa0e8;--red:#0a6fd0;--grad:linear-gradient(135deg,#1e90ff,#12b886);--line:#cfe6f5;--shadow:0 10px 26px rgba(14,100,170,.18);--err:#d93025;--track:#8fb4c8;--navon:rgba(5,40,80,.55);--overlay:rgba(5,25,45,.55)}
+@media (prefers-color-scheme:dark){:root[data-mode="question"]:not([data-theme="light"]){--bg:#061a26;--surface:#0d2a3b;--ink:#e6f4ff;--muted:#8fb9d3;--line:#1b4560;--shadow:0 10px 26px rgba(0,0,0,.5);--red:#4db2ff;--err:#ff6b5e;--track:#4a7690}}
+:root[data-mode="question"][data-theme="dark"]{--bg:#061a26;--surface:#0d2a3b;--ink:#e6f4ff;--muted:#8fb9d3;--line:#1b4560;--shadow:0 10px 26px rgba(0,0,0,.5);--red:#4db2ff;--err:#ff6b5e;--track:#4a7690}
 *{box-sizing:border-box}
 html,body{height:100%}
 body{margin:0;background:var(--bg);color:var(--ink);font-family:"Trebuchet MS","Segoe UI",system-ui,sans-serif;overflow:hidden}
 #app{height:100%;display:flex;flex-direction:column}
-header{background:var(--grad);color:#fff;text-align:center;height:44px;line-height:44px;flex:none;font-weight:900;font-size:18px;letter-spacing:.5px}
+header{position:relative;background:var(--grad);color:#fff;text-align:center;height:44px;line-height:44px;flex:none;font-weight:900;font-size:18px;letter-spacing:.5px}
 main{flex:1;overflow-y:auto;max-width:520px;width:100%;margin:0 auto;padding:16px 14px 20px}
 /* bottom nav: 14px tall */
 nav{display:flex;height:44px;flex:none;background:var(--grad);box-sizing:content-box;padding-bottom:env(safe-area-inset-bottom,0px)}
 nav button{flex:1;height:44px;border:0;margin:0;padding:0;background:transparent;color:#fff;font:800 14px/44px "Trebuchet MS","Segoe UI",system-ui,sans-serif;letter-spacing:.8px;text-transform:uppercase;cursor:pointer;opacity:.85}
-nav button.on{background:rgba(90,10,0,.55);box-shadow:inset 0 2px 4px rgba(0,0,0,.55);opacity:1;transform:translateY(1px)}
+nav.three button{font-size:12px;letter-spacing:.3px}
+nav.three.q button{font-size:11px;letter-spacing:0}
+nav.three #nL{flex:1.5}
+header button{position:absolute;right:8px;top:9px;height:26px;line-height:26px;padding:0 10px;border:0;border-radius:999px;background:rgba(255,255,255,.24);color:#fff;font:800 11px/26px "Trebuchet MS","Segoe UI",system-ui,sans-serif;letter-spacing:0;cursor:pointer}
+nav button.on{background:var(--navon);box-shadow:inset 0 2px 4px rgba(0,0,0,.55);opacity:1;transform:translateY(1px)}
 /* comedian */
 textarea{width:100%;min-height:42vh;border:2px solid var(--line);background:var(--surface);color:var(--ink);border-radius:18px;padding:16px;font:600 20px/1.35 "Trebuchet MS","Segoe UI",system-ui,sans-serif;resize:none;outline:none}
 textarea:focus{border-color:var(--orange)}
@@ -50,14 +58,14 @@ textarea:focus{border-color:var(--orange)}
 h2{font-size:14px;letter-spacing:1px;text-transform:uppercase;color:var(--muted);margin:24px 0 10px}
 .row{background:var(--surface);border:2px solid var(--line);border-radius:16px;padding:14px;margin-bottom:10px}
 .row .t{white-space:pre-wrap;font-weight:600;line-height:1.35;font-size:15px}
-.bar{height:22px;border-radius:99px;background:#b98b78;overflow:hidden;margin:8px 0 8px}
+.bar{height:22px;border-radius:99px;background:var(--track);overflow:hidden;margin:8px 0 8px}
 .pct{display:flex;justify-content:space-between;font-size:32px;font-weight:900;line-height:1;margin-top:14px}
 .pct span:first-child{color:var(--red)}
 .pct span:last-child{color:var(--muted)}
 .bar i{display:block;height:100%;background:var(--grad)}
 .meta{display:flex;justify-content:space-between;font-size:13px;font-weight:700;color:var(--muted)}
 .none{text-align:center;color:var(--muted);padding:20px}
-.err{color:var(--red);font-weight:700;font-size:13px;text-align:center;margin-top:8px}
+.err{color:var(--err);font-weight:700;font-size:13px;text-align:center;margin-top:8px}
 .err:empty{display:none}
 body.authing nav,body.authing #foot{display:none}
 .auth{max-width:360px;margin:7vh auto 0;text-align:center}
@@ -72,6 +80,13 @@ body.authing nav,body.authing #foot{display:none}
 .alinks{display:flex;justify-content:space-between;margin-top:12px}
 .alinks button,.acct button{background:none;border:0;color:var(--red);font:800 13px "Trebuchet MS","Segoe UI",system-ui,sans-serif;text-decoration:underline;cursor:pointer;padding:4px}
 .acct{text-align:center;color:var(--muted);font-size:13px;margin-top:22px}
+#wl{flex:none;text-align:center;padding:0 12px 8px}
+.wlbtn{background:none;border:2px solid var(--orange);color:var(--red);border-radius:14px;padding:6px 16px;font:800 13px "Trebuchet MS","Segoe UI",system-ui,sans-serif;cursor:pointer}
+.wlbtn small{display:block;font-weight:700;font-size:11px;color:var(--muted);margin-top:1px}
+.wlok{color:var(--muted);font-size:12px;font-weight:700;padding:6px 0 2px}
+.wlt{font-weight:900;font-size:20px;text-align:center;margin-bottom:4px}
+.sheet input{width:100%;padding:14px;border:2px solid var(--line);border-radius:14px;background:var(--surface);color:var(--ink);font-size:17px;font-weight:600;margin:0 0 8px;font-family:inherit;text-align:center}
+.sheet input:focus{border-color:var(--orange);outline:none}
 .lb h2{margin:0 0 12px}
 .lb .r{display:flex;align-items:center;gap:12px;background:var(--surface);border:2px solid var(--line);border-radius:16px;padding:12px 14px;margin-bottom:10px}
 .lb .r.me{border-color:var(--orange);box-shadow:var(--shadow)}
@@ -89,11 +104,11 @@ body.authing nav,body.authing #foot{display:none}
 .card.back{transform:scale(.94) translateY(14px);opacity:.6;cursor:default}
 .card .txt{font-size:22px;line-height:1.35;font-weight:700;white-space:pre-wrap;overflow:auto;max-height:100%}
 .stamp{position:absolute;top:20px;font-size:28px;font-weight:900;border:4px solid;border-radius:12px;padding:2px 12px;opacity:0}
-.stamp.l{left:16px;color:#8a5a48;border-color:#8a5a48;transform:rotate(-14deg)}
+.stamp.l{left:16px;color:var(--muted);border-color:var(--muted);transform:rotate(-14deg)}
 .stamp.r{right:16px;color:var(--red);border-color:var(--red);transform:rotate(14deg)}
 .btns{display:flex;justify-content:center;gap:34px}
 .btns button{width:72px;height:72px;border-radius:50%;border:0;font-size:32px;cursor:pointer;box-shadow:var(--shadow);background:var(--surface)}
-.btns .no{border:3px solid #b98b78}
+.btns .no{border:3px solid var(--track)}
 .btns .yes{background:var(--grad)}
 .quick{display:block;margin:22px auto 0;background:none;border:2px solid var(--orange);color:var(--red);padding:10px 22px;border-radius:999px;font:800 14px "Trebuchet MS","Segoe UI",system-ui,sans-serif;cursor:pointer}
 .empty{text-align:center;padding:60px 10px;color:var(--muted);font-size:48px}
@@ -102,7 +117,7 @@ body.authing nav,body.authing #foot{display:none}
 #foot{flex:none;text-align:center;padding:8px 0 10px;position:relative}
 #foot .quick{display:inline-block;margin:0 5px}
 #foot #tb{position:absolute;right:10px;top:50%;transform:translateY(-50%);margin:0;padding:6px 10px}
-.sheet{position:fixed;inset:0;background:rgba(40,8,0,.55);display:none;align-items:flex-end;justify-content:center;z-index:5}
+.sheet{position:fixed;inset:0;background:var(--overlay);display:none;align-items:flex-end;justify-content:center;z-index:5}
 .sheet.open{display:flex}
 .sheet .in{background:var(--bg);width:100%;max-width:520px;border-radius:24px 24px 0 0;padding:16px 14px calc(18px + env(safe-area-inset-bottom,0px))}
 .sheet textarea{min-height:120px;font-size:18px}
@@ -111,11 +126,20 @@ body.authing nav,body.authing #foot{display:none}
 </head>
 <body>
 <div id="app">
-  <header>Joke Rater</header>
+  <header><span id="ttl">Joke Rater</span><button id="modeBtn" type="button">Question Rater</button></header>
   <main id="main"></main>
   <div id="foot"></div>
-  <nav><button id="nC">Comedian</button><button id="nR">Rater</button><button id="nL" style="display:none">Leaders</button></nav>
+  <div id="wl"></div>
+  <nav><button id="nL" style="display:none">Leaderboard</button><button id="nC">Comedian</button><button id="nR">Rater</button></nav>
 </div>
+<div class="sheet" id="wsheet"><div class="in">
+  <div class="wlt">Join the waitlist</div>
+  <div class="help" id="wlsub" style="margin:0 0 12px"></div>
+  <input id="wem" type="email" placeholder="Email (optional)" autocomplete="email" autocapitalize="none" autocorrect="off" spellcheck="false">
+  <div class="help" style="margin:0 0 8px">Add an email if you want to hear when it’s live.</div>
+  <div class="err" id="wlerr"></div>
+  <button class="go" id="wlgo">Join the waitlist</button>
+</div></div>
 <div class="sheet" id="sheet"><div class="in">
   <textarea id="qt" maxlength="400" placeholder="Your joke…"></textarea>
   <div class="err" id="qerr"></div>
@@ -133,10 +157,10 @@ function myVotes(){return S.votes[S.me]||{}}
 function stats(id){var f=0,n=0;for(var u in S.votes){var v=S.votes[u][id];if(v===1)f++;else if(v===0)n++}return{f:f,n:n,t:f+n}}
 
 var CFG={URL:"https://clvlhckmdyshdovouxus.supabase.co",KEY:"sb_publishable_kwGKSuyy4xOn-tMDsx0m0A_FNslTmAK"}; /* paste your Supabase Project URL and anon key here to share jokes between everyone */
-/* Leaders tab. false = hidden from everyone. Set to true when you are ready to release it.
+/* Leaderboard tab. false = hidden from everyone. Set to true when you are ready to release it.
    To preview it only in your own browser while it is hidden, open the site with ?leaderboard=1
    (and ?leaderboard=0 to turn the preview off). */
-var FEATURES={leaderboard:false};
+var FEATURES={leaderboard:false,waitlist:true}; /* waitlist:false hides the waitlist button */
 (function(){try{var q=new URLSearchParams(location.search).get("leaderboard");if(q==="1")localStorage.setItem("jr_lb","1");if(q==="0")localStorage.removeItem("jr_lb")}catch(e){}})();
 function leaderboardOn(){return !!FEATURES.leaderboard||ls("jr_lb")==="1"}
 function ls(k,v){try{if(v===undefined)return localStorage.getItem(k);localStorage.setItem(k,v)}catch(e){return null}}
@@ -158,7 +182,7 @@ async function authCall(path,body,token){
 }
 function signOutLocal(){
   AUTH.tok=null;AUTH.rt=null;AUTH.exp=0;AUTH.uid=null;ls("jr_sess",null);
-  clearInterval(S.poll);S.lb=null;S.lbErr=null;S.authed=false;S.username="";S.jokes=[];S.votes={};S.loaded=false;S.me="local";
+  clearInterval(S.poll);S.wlJoined=false;S.lb=null;S.lbErr=null;S.authed=false;S.username="";S.jokes=[];S.votes={};S.loaded=false;S.me="local";
   A.step="user";A.err="";render();
 }
 var refreshing=null;
@@ -207,6 +231,7 @@ async function afterSignIn(){
   S.me=AUTH.uid;S.authed=true;S.jokes=[];S.votes={};S.loaded=false;
   render();
   try{var pr=await api("GET","profiles?select=username&id=eq."+encodeURIComponent(AUTH.uid));if(pr&&pr[0]&&pr[0].username)S.username=pr[0].username}catch(e){}
+  try{var wr=await api("GET","waitlist?select=uid&uid=eq."+encodeURIComponent(AUTH.uid));if(wr&&wr.length){S.wlJoined=true;ls("jr_wl_"+S.me,"1")}}catch(e){}
   track();await pull();
   clearInterval(S.poll);S.poll=setInterval(pull,8000);
   if(S.mode==="comedian")render();
@@ -443,7 +468,7 @@ function viewLeaders(){
       .catch(function(e){S.lbErr=/404|PGRST202/.test(String(e&&e.message))?"setup":"error";S.lbAt=Date.now()})
       .then(function(){S.lbBusy=false;if(S.mode==="leaders")render()});
   }
-  var h='<div class="lb"><h2>Top comedians</h2>';
+  var h='<div class="lb"><h2>'+(S.q?"Top questioners":"Top comedians")+'</h2>';
   if(!S.remote)h+='<div class="none">The leaderboard needs the shared app.</div>';
   else if(S.lbErr==="setup")h+='<div class="none">Leaderboard isn’t set up yet.</div>';
   else if(S.lbErr&&!S.lb)h+='<div class="none">Can’t load the leaderboard. Try again.</div>';
@@ -538,12 +563,59 @@ $("#qg").onclick=async function(){
   b.disabled=false;
 };
 
+/* ---- waitlist ---- */
+function renderWaitlist(){
+  var el=$("#wl");
+  var show=FEATURES.waitlist&&(!S.remote||S.authed);
+  if(!show){el.innerHTML="";return}
+  var joined=S.wlJoined||ls("jr_wl_"+S.me)==="1";
+  if(joined){el.innerHTML='<div class="wlok">You’re on the waitlist.</div>';return}
+  el.innerHTML='<button class="wlbtn" id="wlb">Sign Up For The Waitlist<small>'+(S.q?"Top Questioners":"Comedian Leaderboard")+' and other features</small></button>';
+  $("#wlb").onclick=openWaitlist;
+}
+var wsheet=$("#wsheet");
+function openWaitlist(){
+  $("#wlsub").textContent=(S.q?"Top Questioners":"Comedian Leaderboard")+" and other features";
+  $("#wlerr").textContent="";wsheet.classList.add("open");$("#wem").focus();
+}
+function closeWaitlist(){wsheet.classList.remove("open");$("#wem").blur()}
+wsheet.addEventListener("click",function(e){if(e.target===wsheet)closeWaitlist()});
+$("#wlgo").onclick=async function(){
+  var em=$("#wem").value.trim().toLowerCase();
+  if(em&&!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(em)){$("#wlerr").textContent="That email doesn’t look right.";return}
+  var b=$("#wlgo");b.disabled=true;
+  try{
+    if(S.remote){
+      try{await api("POST","waitlist",JSON.stringify({uid:S.me,email:em||null}),{Prefer:"return=minimal"})}
+      catch(e){if(String(e&&e.message).indexOf("409")<0)throw e}
+    }
+    S.wlJoined=true;ls("jr_wl_"+S.me,"1");closeWaitlist();renderWaitlist();
+  }catch(e){$("#wlerr").textContent="Couldn’t sign up ("+((e&&e.message)||"error")+")"}
+  b.disabled=false;
+};
+
+/* ---- Joke Rater / Question Rater mode ---- */
+S.q=ls("jr_theme")==="question";
+function applyMode(){
+  document.documentElement.setAttribute("data-mode",S.q?"question":"joke");
+  $("#ttl").textContent=S.q?"Question Rater":"Joke Rater";
+  $("#modeBtn").textContent=S.q?"Joke Rater":"Question Rater";
+  $("#nC").textContent=S.q?"Questioner":"Comedian";
+  $("#nR").textContent=S.q?"Answerer":"Rater";
+  $("#nL").textContent=S.q?"Top Questioners":"Leaderboard";
+  document.title=S.q?"Question Rater":"Joke Rater";
+  document.querySelector("nav").classList.toggle("q",!!S.q);
+}
+$("#modeBtn").onclick=function(){S.q=!S.q;ls("jr_theme",S.q?"question":"joke");applyMode();S.lbAt=0;render()};
+
 /* ---- nav ---- */
 function render(){
+  renderWaitlist();
   if(S.remote&&!S.authed){document.body.classList.add("authing");viewAuth();return}
   document.body.classList.remove("authing");
   var lbOn=leaderboardOn();
   $("#nL").style.display=lbOn?"":"none";
+  document.querySelector("nav").classList.toggle("three",lbOn);
   if(!lbOn&&S.mode==="leaders")S.mode="rater";
   $("#nC").classList.toggle("on",S.mode==="comedian");
   $("#nR").classList.toggle("on",S.mode==="rater");
@@ -556,7 +628,7 @@ $("#nC").onclick=function(){S.mode="comedian";render()};
 $("#nR").onclick=function(){S.mode="rater";render()};
 $("#nL").onclick=function(){S.mode="leaders";S.lbAt=0;render()};
 $("#foot").addEventListener("click",function(e){if(e.target.id==="tb"){S.test=!S.test;render()}});
-render();init();
+applyMode();render();init();
 })();
 </script>
 </body>

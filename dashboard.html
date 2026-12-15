@@ -83,6 +83,10 @@ th{font-size:11px;letter-spacing:.8px;text-transform:uppercase;color:var(--muted
       <div class="card"><h2>Votes by day</h2><div style="overflow-x:auto"><table id="tblS"></table></div><p class="muted" id="undated"></p></div>
     </div>
 
+    <div class="sec">Waitlist</div>
+    <div class="hint hide" id="whint">Waitlist stats aren’t available yet. Run the latest analytics.sql in Supabase (SQL Editor), then refresh.</div>
+    <div class="kpis" id="kpisW"></div>
+
     <p class="muted">A visitor is one browser. Clearing browser data, private windows and using a second device each count as a new visitor. A returning visitor or creator also visited or posted on an earlier day. A repeat creator has posted jokes on more than one day. Joke counts cover jokes currently in the app, so deleted jokes drop out. Days use Eastern Time. This browser is excluded from tracking.</p>
   </div>
 </main>
@@ -191,6 +195,12 @@ function render(data){
       vr.slice().reverse().map(function(x){return '<tr><td>'+x.day+'</td><td>'+x.v+'</td><td>'+x.p+'</td><td>'+(x.p?fmt(x.a):'–')+'</td></tr>'}).join("");
     $("#undated").textContent=data.swipes_undated>0?data.swipes_undated+" earlier votes have no date. They count in the all-time numbers above but not in the daily charts.":"";
   }
+  /* waitlist */
+  var hasW=data.waitlist_total!==undefined;
+  $("#whint").classList.toggle("hide",hasW);$("#kpisW").classList.toggle("hide",!hasW);
+  if(hasW)$("#kpisW").innerHTML=
+    kpi("Waitlist signups",data.waitlist_total,data.waitlist_recent+" in the last "+days+" days")+
+    kpi("Shared an email",data.waitlist_emails,data.waitlist_total?pct(data.waitlist_emails,data.waitlist_total)+"% of signups can be contacted":"No signups yet");
   $("#upd").textContent="Updated "+new Date().toLocaleTimeString([], {hour:"numeric",minute:"2-digit"})+" · refreshes every minute";
 }
 
