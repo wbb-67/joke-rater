@@ -58,6 +58,7 @@ th{font-size:11px;letter-spacing:.8px;text-transform:uppercase;color:var(--muted
   <div id="dash" class="hide">
     <div class="bar">
       <div class="seg" id="seg"><button data-d="7" class="on">7 days</button><button data-d="30">30 days</button><button data-d="90">90 days</button></div>
+      <div class="seg" id="segK"><button data-k="" class="on">All</button><button data-k="joke">Jokes</button><button data-k="question">Questions</button></div>
       <span class="muted" id="upd"></span>
     </div>
 
@@ -66,13 +67,13 @@ th{font-size:11px;letter-spacing:.8px;text-transform:uppercase;color:var(--muted
     <div class="card"><h2>Daily unique visitors</h2><div id="chartV"></div><div class="legend" id="legV"></div></div>
     <div class="card"><h2>Visitors by day</h2><div style="overflow-x:auto"><table id="tblV"></table></div></div>
 
-    <div class="sec">Joke creators</div>
+    <div class="sec" id="secJ">Creators</div>
     <div class="hint hide" id="jhint">Joke stats aren’t available yet. Run the latest analytics.sql in Supabase (SQL Editor), then refresh.</div>
     <div id="jwrap">
       <div class="kpis" id="kpisJ"></div>
-      <div class="card"><h2>Jokes created per day</h2><div id="chartJ"></div><div class="legend" id="legJ"></div></div>
-      <div class="card"><h2>Visitors who created jokes, per day</h2><div id="chartC"></div><div class="legend" id="legC"></div></div>
-      <div class="card"><h2>Joke creators by day</h2><div style="overflow-x:auto"><table id="tblJ"></table></div></div>
+      <div class="card"><h2 id="hJ">Posts created per day</h2><div id="chartJ"></div><div class="legend" id="legJ"></div></div>
+      <div class="card"><h2 id="hC">Visitors who created posts, per day</h2><div id="chartC"></div><div class="legend" id="legC"></div></div>
+      <div class="card"><h2 id="hT">Creators by day</h2><div style="overflow-x:auto"><table id="tblJ"></table></div></div>
     </div>
 
     <div class="sec">Votes</div>
@@ -97,15 +98,16 @@ var CFG={URL:"https://clvlhckmdyshdovouxus.supabase.co",KEY:"sb_publishable_kwGK
 var $=function(s){return document.querySelector(s)};
 function ls(k,v){try{if(v===undefined)return localStorage.getItem(k);if(v===null)localStorage.removeItem(k);else localStorage.setItem(k,v)}catch(e){return null}}
 ls("jr_notrack","1");
-var days=7,pass=ls("jr_dash_pass")||"",timer=null;
+var kind="",noKindNote=false,days=7,pass=ls("jr_dash_pass")||"",timer=null;
 var RED="#e5321b",ORANGE="#ff9a2e",GREY="#b98b78";
 
 async function fetchStats(){
   var h={apikey:CFG.KEY,"Content-Type":"application/json"};
   if(CFG.KEY.indexOf("eyJ")===0)h.Authorization="Bearer "+CFG.KEY;
   var r;
-  try{r=await fetch(CFG.URL.replace(/\/$/,"")+"/rest/v1/rpc/get_stats",{method:"POST",headers:h,body:JSON.stringify({p:pass,days:days})})}
+  try{r=await fetch(CFG.URL.replace(/\/$/,"")+"/rest/v1/rpc/get_stats",{method:"POST",headers:h,body:JSON.stringify(kind?{p:pass,days:days,kind_filter:kind}:{p:pass,days:days})})}
   catch(x){var en=new Error("net");en.code="net";throw en}
+  if(r.status===404&&kind){kind="";noKindNote=true;document.querySelectorAll("#segK button").forEach(function(x){x.classList.toggle("on",x.dataset.k==="")});return fetchStats()}
   if(r.status===404){var e=new Error("setup");e.code="setup";throw e}
   if(!r.ok){var e2=new Error("auth");e2.code="auth";throw e2}
   return r.json();
@@ -161,6 +163,8 @@ function render(data){
     rows.slice().reverse().map(function(x){return '<tr><td>'+x.day+'</td><td>'+x.v+'</td><td>'+x.n+'</td><td>'+x.r+'</td><td>'+(x.v?pct(x.r,x.v)+'%':'–')+'</td></tr>'}).join("");
 
   /* joke creators */
+  var PL=kind==="question"?"Questions":kind==="joke"?"Jokes":"Posts",pl=PL.toLowerCase(),CL=kind==="question"?"Question creators":kind==="joke"?"Joke creators":"Creators";
+  $("#secJ").textContent=CL;$("#hJ").textContent=PL+" created per day";$("#hC").textContent="Visitors who created "+pl+", per day";$("#hT").textContent=CL+" by day";
   var has=data.jokes_daily!==undefined;
   $("#jhint").classList.toggle("hide",has);$("#jwrap").classList.toggle("hide",!has);
   if(has){
@@ -168,13 +172,13 @@ function render(data){
     var jr=list.map(function(d){var x=jm[d]||{j:0,c:0,r:0};return{day:d,j:x.j,c:x.c,r:x.r,n:x.c-x.r}});
     var jt=jr[jr.length-1],jsum=jr.reduce(function(a,x){return a+x.j},0);
     $("#kpisJ").innerHTML=
-      kpi("Jokes today",jt.j,jt.c+" creator"+(jt.c===1?"":"s"))+
-      kpi("Jokes, last "+days+" days",jsum,"avg "+(jsum/jr.length>=10?Math.round(jsum/jr.length):(jsum/jr.length).toFixed(1))+" per day")+
-      kpi("Joke creators",data.creators_total,data.jokes_total+" jokes in total")+
+      kpi(PL+" today",jt.j,jt.c+" creator"+(jt.c===1?"":"s"))+
+      kpi(PL+", last "+days+" days",jsum,"avg "+(jsum/jr.length>=10?Math.round(jsum/jr.length):(jsum/jr.length).toFixed(1))+" per day")+
+      kpi(CL,data.creators_total,data.jokes_total+" "+pl+" in total")+
       kpi("Repeat creators",pct(data.creators_repeat,data.creators_total)+"%",data.creators_repeat+" of "+data.creators_total+" posted on more than one day");
-    chart($("#chartJ"),$("#legJ"),jr.map(function(x){return{day:x.day,parts:[x.j]}}),[{name:"Jokes",color:RED}],"Jokes created per day","jokes");
-    chart($("#chartC"),$("#legC"),jr.map(function(x){return{day:x.day,parts:[x.r,x.n]}}),[{name:"Returning creators",color:RED},{name:"New creators",color:ORANGE}],"Visitors who created jokes per day","creators");
-    $("#tblJ").innerHTML='<tr><th>Date</th><th>Jokes</th><th>Creators</th><th>New</th><th>Returning</th></tr>'+
+    chart($("#chartJ"),$("#legJ"),jr.map(function(x){return{day:x.day,parts:[x.j]}}),[{name:PL,color:RED}],PL+" created per day",pl);
+    chart($("#chartC"),$("#legC"),jr.map(function(x){return{day:x.day,parts:[x.r,x.n]}}),[{name:"Returning creators",color:RED},{name:"New creators",color:ORANGE}],"Visitors who created "+pl+" per day","creators");
+    $("#tblJ").innerHTML='<tr><th>Date</th><th>'+PL+'</th><th>Creators</th><th>New</th><th>Returning</th></tr>'+
       jr.slice().reverse().map(function(x){return '<tr><td>'+x.day+'</td><td>'+x.j+'</td><td>'+x.c+'</td><td>'+x.n+'</td><td>'+x.r+'</td></tr>'}).join("");
   }
   /* votes */
@@ -201,7 +205,7 @@ function render(data){
   if(hasW)$("#kpisW").innerHTML=
     kpi("Waitlist signups",data.waitlist_total,data.waitlist_recent+" in the last "+days+" days")+
     kpi("Shared an email",data.waitlist_emails,data.waitlist_total?pct(data.waitlist_emails,data.waitlist_total)+"% of signups can be contacted":"No signups yet");
-  $("#upd").textContent="Updated "+new Date().toLocaleTimeString([], {hour:"numeric",minute:"2-digit"})+" · refreshes every minute";
+  $("#upd").textContent=noKindNote?"Run the latest analytics.sql to filter by Jokes or Questions.":"Updated "+new Date().toLocaleTimeString([], {hour:"numeric",minute:"2-digit"})+" · refreshes every minute";
 }
 
 async function load(first){
@@ -221,6 +225,10 @@ async function load(first){
 $("#go").onclick=function(){pass=$("#pw").value;$("#lerr").textContent="";load(true)};
 $("#pw").addEventListener("keydown",function(e){if(e.key==="Enter")$("#go").click()});
 $("#lock").onclick=function(){ls("jr_dash_pass",null);pass="";location.reload()};
+$("#segK").addEventListener("click",function(e){
+  var b=e.target.closest("button");if(!b)return;
+  kind=b.dataset.k;noKindNote=false;document.querySelectorAll("#segK button").forEach(function(x){x.classList.toggle("on",x===b)});load(false);
+});
 $("#seg").addEventListener("click",function(e){
   var b=e.target.closest("button");if(!b)return;
   days=+b.dataset.d;document.querySelectorAll("#seg button").forEach(function(x){x.classList.toggle("on",x===b)});load(false);
