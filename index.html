@@ -39,9 +39,11 @@ main{flex:1;overflow-y:auto;max-width:520px;width:100%;margin:0 auto;padding:16p
 /* bottom nav: 14px tall */
 nav{display:flex;height:44px;flex:none;background:var(--grad);box-sizing:content-box;padding-bottom:env(safe-area-inset-bottom,0px)}
 nav button{flex:1;height:44px;border:0;margin:0;padding:0;background:transparent;color:#fff;font:800 14px/44px "Trebuchet MS","Segoe UI",system-ui,sans-serif;letter-spacing:.8px;text-transform:uppercase;cursor:pointer;opacity:.85}
+@media (max-width:360px){header{text-align:left;padding-left:14px}}
 nav.three button{font-size:12px;letter-spacing:.3px;min-width:0;display:flex;align-items:center;justify-content:center;text-align:center;white-space:normal;line-height:14px;padding:0 4px}
 nav.three.q button{font-size:11px;letter-spacing:0}
-:root[data-mode="joke"] #modeBtn{background:#1e88e5;box-shadow:0 0 0 2px rgba(255,255,255,.9)}
+:root[data-mode="joke"] #modeBtn{background:#1e88e5}
+:root[data-mode="question"] #modeBtn{background:#f57c00}
 header button{position:absolute;right:8px;top:9px;height:26px;line-height:26px;padding:0 10px;border:0;border-radius:999px;background:rgba(255,255,255,.24);color:#fff;font:800 11px/26px "Trebuchet MS","Segoe UI",system-ui,sans-serif;letter-spacing:0;cursor:pointer}
 nav button.on{background:var(--navon);box-shadow:inset 0 2px 4px rgba(0,0,0,.55);opacity:1;transform:translateY(1px)}
 /* comedian */
@@ -82,8 +84,7 @@ body.authing nav,body.authing #foot{display:none}
 .acct{text-align:center;color:var(--muted);font-size:13px;margin-top:22px}
 .wlmid{position:absolute;left:0;right:0;top:calc(21vh + 46px);text-align:center;pointer-events:none}
 .wlmid .wlbtn{pointer-events:auto}
-.wlbtn{background:none;border:2px solid var(--orange);color:var(--red);border-radius:14px;padding:6px 16px;font:800 13px "Trebuchet MS","Segoe UI",system-ui,sans-serif;cursor:pointer}
-.wlbtn small{display:block;font-weight:700;font-size:11px;color:var(--muted);margin-top:1px}
+.wlbtn{background:none;border:0;color:var(--red);border-radius:14px;padding:8px 16px;font:800 13px "Trebuchet MS","Segoe UI",system-ui,sans-serif;cursor:pointer}
 .wlok{color:var(--muted);font-size:12px;font-weight:700;padding:6px 0 2px}
 .wlt{font-weight:900;font-size:20px;text-align:center;margin-bottom:4px}
 .sheet input{width:100%;padding:14px;border:2px solid var(--line);border-radius:14px;background:var(--surface);color:var(--ink);font-size:17px;font-weight:600;margin:0 0 8px;font-family:inherit;text-align:center}
@@ -127,18 +128,17 @@ body.authing nav,body.authing #foot{display:none}
 </head>
 <body>
 <div id="app">
-  <header><span id="ttl">Joke Rater</span><button id="modeBtn" type="button">Question Rater</button></header>
+  <header><span id="ttl">Joke Rater</span><button id="modeBtn" type="button">? Mode</button></header>
   <main id="main"></main>
   <div id="foot"></div>
   <nav><button id="nL" style="display:none">Leaderboard</button><button id="nC">Comedian</button><button id="nR">Rater</button></nav>
 </div>
 <div class="sheet" id="wsheet"><div class="in">
-  <div class="wlt">Join the waitlist</div>
-  <div class="help" id="wlsub" style="margin:0 0 12px"></div>
+  <div class="wlt">Join the Waitlist for the Full Version</div>
   <input id="wem" type="email" placeholder="Email (optional)" autocomplete="email" autocapitalize="none" autocorrect="off" spellcheck="false">
   <div class="help" style="margin:0 0 8px">Add an email if you want to hear when it’s live.</div>
   <div class="err" id="wlerr"></div>
-  <button class="go" id="wlgo">Join the waitlist</button>
+  <button class="go" id="wlgo">Join the Waitlist</button>
 </div></div>
 <div class="sheet" id="sheet"><div class="in">
   <textarea id="qt" maxlength="400" placeholder="Your joke…"></textarea>
@@ -586,12 +586,11 @@ function waitlistHtml(){
   if(!FEATURES.waitlist||(S.remote&&!S.authed))return "";
   var joined=S.wlJoined||ls("jr_wl_"+S.me)==="1";
   if(joined)return '<div class="wlok">You’re on the waitlist.</div>';
-  return '<button class="wlbtn" id="wlb">Sign Up For The Waitlist<small>'+(S.q?"Top Questioners":"Comedian Leaderboard")+' and other features</small></button>';
+  return '<button class="wlbtn" id="wlb">Join the Waitlist for the Full Version</button>';
 }
 function bindWaitlist(){var b=$("#wlb");if(b)b.onclick=openWaitlist}
 var wsheet=$("#wsheet");
 function openWaitlist(){
-  $("#wlsub").textContent=(S.q?"Top Questioners":"Comedian Leaderboard")+" and other features";
   $("#wlerr").textContent="";wsheet.classList.add("open");$("#wem").focus();
 }
 function closeWaitlist(){wsheet.classList.remove("open");$("#wem").blur()}
@@ -615,7 +614,7 @@ S.q=ls("jr_theme")==="question";
 function applyMode(){
   document.documentElement.setAttribute("data-mode",S.q?"question":"joke");
   $("#ttl").textContent=S.q?"Question Rater":"Joke Rater";
-  $("#modeBtn").textContent=S.q?"Joke Rater":"Question Rater";
+  $("#modeBtn").textContent=S.q?"Joke Mode":"? Mode";
   $("#nC").textContent=S.q?"Questioner":"Comedian";
   $("#nR").textContent=S.q?"Answerer":"Rater";
   $("#nL").textContent=S.q?"Top Questioners":"Leaderboard";
