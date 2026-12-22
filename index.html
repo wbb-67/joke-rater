@@ -167,8 +167,9 @@ function ls(k,v){try{if(v===undefined)return localStorage.getItem(k);localStorag
 function newId(){return (window.crypto&&crypto.randomUUID)?crypto.randomUUID():"u"+Math.random().toString(36).slice(2)+Date.now().toString(36)}
 var AUTH={tok:null,rt:null,exp:0,uid:null};
 S.authed=false;S.username="";S.poll=null;
+function jwtGuest(tok){try{return JSON.parse(atob(String(tok).split(".")[1].replace(/-/g,"+").replace(/_/g,"/"))).is_anonymous===true}catch(e){return false}}
 function saveSess(r){
-  AUTH.tok=r.access_token;AUTH.rt=r.refresh_token;AUTH.exp=Date.now()+(r.expires_in||3600)*1000;
+  AUTH.tok=r.access_token;AUTH.rt=r.refresh_token;AUTH.exp=Date.now()+(r.expires_in||3600)*1000;S.guest=jwtGuest(AUTH.tok);
   if(r.user&&r.user.id)AUTH.uid=r.user.id;
   ls("jr_sess",JSON.stringify({tok:AUTH.tok,rt:AUTH.rt,exp:AUTH.exp,uid:AUTH.uid}));
 }
@@ -182,7 +183,7 @@ async function authCall(path,body,token){
 }
 function signOutLocal(){
   AUTH.tok=null;AUTH.rt=null;AUTH.exp=0;AUTH.uid=null;ls("jr_sess",null);
-  clearInterval(S.poll);S.wlJoined=false;S.lb=null;S.lbErr=null;S.authed=false;S.username="";S.jokes=[];S.votes={};S.loaded=false;S.me="local";
+  clearInterval(S.poll);S.guest=false;S.wlJoined=false;S.lb=null;S.lbErr=null;S.authed=false;S.username="";S.jokes=[];S.votes={};S.loaded=false;S.me="local";
   A.step="user";A.err="";render();
 }
 var refreshing=null;
@@ -252,7 +253,7 @@ async function init(){
   }
   var sv=null;try{sv=JSON.parse(ls("jr_sess")||"null")}catch(e){}
   if(sv&&sv.tok&&sv.rt&&sv.uid){
-    AUTH.tok=sv.tok;AUTH.rt=sv.rt;AUTH.exp=sv.exp||0;AUTH.uid=sv.uid;S.me=sv.uid;S.authed=true;
+    AUTH.tok=sv.tok;AUTH.rt=sv.rt;AUTH.exp=sv.exp||0;AUTH.uid=sv.uid;S.me=sv.uid;S.authed=true;S.guest=jwtGuest(sv.tok);
     await ensureFresh();
     if(S.authed)await afterSignIn();
   }else render();
@@ -414,6 +415,7 @@ function viewAuth(){
     h+='<button class="go" id="asend">'+(locked?"Sign in":"Continue")+'</button>';
     if(locked)h+='<div class="alinks"><button id="aback">Back</button><span></span></div>';
   }
+  if(!locked)h+='<div class="alinks" style="justify-content:center"><button id="aguest">Continue as guest</button></div>';
   h+='<div class="err" id="aerr">'+esc(A.err)+'</div></div>';
   main.innerHTML=h;
   function grab(){var u=$("#au"),p=$("#ap");if(u)A.username=u.value;if(p)A.pw=p.value}
@@ -423,9 +425,22 @@ function viewAuth(){
   sd.onclick=function(){grab();if(A.mode==="new")createAccount();else if(A.step==="pass")signInWithPassword();else continueSignIn()};
   main.querySelectorAll("input").forEach(function(i){i.addEventListener("keydown",function(ev){if(ev.key==="Enter")sd.click()})});
   var bk=$("#aback");if(bk)bk.onclick=function(){A.step="user";A.pw="";A.err="";viewAuth()};
+  var gb=$("#aguest");if(gb)gb.onclick=guestSignIn;
   var pf=$("#ap");if(pf&&locked)pf.focus();
 }
 function busyBtn(t){var b=$("#asend");if(b){b.disabled=true;b.textContent=t}}
+async function guestSignIn(){
+  var b=$("#aguest");if(b){b.disabled=true;b.textContent="One moment…"}
+  try{
+    var r=await authCall("signup",{data:{}}); /* no email or password = a guest account */
+    if(!r||!r.access_token){A.err="Guest accounts aren’t available yet.";return viewAuth()}
+    saveSess(r);S.username="";A.step="user";A.err="";
+    await afterSignIn();return;
+  }catch(e){
+    A.err=(e&&e.code==="anonymous_provider_disabled")||/anonymous/i.test(String(e&&e.message))?"Guest accounts aren’t turned on yet.":authMsg(e);
+  }
+  viewAuth();
+}
 async function continueSignIn(){
   var un=(A.username||"").trim();
   if(!/^[A-Za-z0-9_]{3,20}$/.test(un)){A.err="Enter your username.";return viewAuth()}
@@ -466,6 +481,7 @@ async function createAccount(){
   viewAuth();
 }
 function signOut(){
+  if(S.guest&&!confirm("Signing out deletes this guest account’s history. Sign out anyway?"))return;
   try{if(AUTH.tok)fetch(CFG.URL.replace(/\/$/,"")+"/auth/v1/logout",{method:"POST",headers:{apikey:CFG.KEY,Authorization:"Bearer "+AUTH.tok}}).catch(function(){})}catch(e){}
   signOutLocal();
 }
@@ -485,7 +501,7 @@ function viewLeaders(){
       .catch(function(e){S.lbErr=/404|PGRST202/.test(String(e&&e.message))?"setup":"error";S.lbAt=Date.now()})
       .then(function(){S.lbBusy=false;if(S.mode==="leaders")render()});
   }
-  var h='<div class="lb"><h2>'+(S.q?"Top pollsters":"Top comedians")+'</h2>';
+  var h='<div class="lb"><h2>'+(S.q?"Top askers":"Top comedians")+'</h2>';
   if(!S.remote)h+='<div class="none">The leaderboard needs the shared app.</div>';
   else if(S.lbErr==="setup")h+='<div class="none">Leaderboard isn’t set up yet.</div>';
   else if(S.lbErr&&!S.lb)h+='<div class="none">Can’t load the leaderboard. Try again.</div>';
@@ -514,7 +530,7 @@ function viewComedian(){
       '<div class="meta"><span>'+s.f+' funny</span><span>'+s.n+' not</span></div>'+
       '<div class="dl"><button class="del" data-id="'+esc(j.id)+'">Delete</button></div></div>';
   });
-  if(S.remote&&S.authed)h+='<div class="acct">Signed in as <b>@'+esc(S.username||"")+'</b> · <button id="so">Sign out</button></div>';
+  if(S.remote&&S.authed)h+='<div class="acct">'+(S.guest?'Guest account':'Signed in as <b>@'+esc(S.username||"")+'</b>')+' · <button id="so">Sign out</button></div>';
   main.innerHTML=h;
   var so=$("#so");if(so)so.onclick=signOut;
   bindWaitlist();
@@ -615,9 +631,9 @@ function applyMode(){
   document.documentElement.setAttribute("data-mode",S.q?"question":"joke");
   $("#ttl").textContent=S.q?"Poll Mode":"Joke Rater";
   $("#modeBtn").textContent=S.q?"Joke Mode":"Poll Mode";
-  $("#nC").textContent=S.q?"Pollster":"Comedian";
-  $("#nR").textContent=S.q?"Answerer":"Rater";
-  $("#nL").textContent=S.q?"Top Pollsters":"Leaderboard";
+  $("#nC").textContent=S.q?"Asker":"Comedian";
+  $("#nR").textContent=S.q?"Replier":"Rater";
+  $("#nL").textContent=S.q?"Top Askers":"Leaderboard";
   document.title=S.q?"Poll Mode":"Joke Rater";
   document.querySelector("nav").classList.toggle("q",!!S.q);
 }
