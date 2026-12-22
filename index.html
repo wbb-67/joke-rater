@@ -44,7 +44,7 @@ nav.three button{font-size:12px;letter-spacing:.3px;min-width:0;display:flex;ali
 nav.three.q button{font-size:11px;letter-spacing:0}
 :root[data-mode="joke"] #modeBtn{background:#1e88e5}
 :root[data-mode="question"] #modeBtn{background:#f57c00}
-header button{position:absolute;right:8px;top:9px;height:26px;line-height:26px;padding:0 10px;border:0;border-radius:999px;background:rgba(255,255,255,.24);color:#fff;font:800 11px/26px "Trebuchet MS","Segoe UI",system-ui,sans-serif;letter-spacing:0;cursor:pointer}
+header button{position:absolute;right:8px;top:9px;height:26px;line-height:26px;padding:0 10px;border:0;border-radius:0;background:rgba(255,255,255,.24);color:#fff;font:800 11px/26px "Trebuchet MS","Segoe UI",system-ui,sans-serif;letter-spacing:0;cursor:pointer}
 nav button.on{background:var(--navon);box-shadow:inset 0 2px 4px rgba(0,0,0,.55);opacity:1;transform:translateY(1px)}
 /* comedian */
 textarea{width:100%;min-height:42vh;border:2px solid var(--line);background:var(--surface);color:var(--ink);border-radius:18px;padding:16px;font:600 20px/1.35 "Trebuchet MS","Segoe UI",system-ui,sans-serif;resize:none;outline:none}
@@ -128,7 +128,7 @@ body.authing nav,body.authing #foot{display:none}
 </head>
 <body>
 <div id="app">
-  <header><span id="ttl">Joke Rater</span><button id="modeBtn" type="button">? Mode</button></header>
+  <header><span id="ttl">Joke Rater</span><button id="modeBtn" type="button">Poll Mode</button></header>
   <main id="main"></main>
   <div id="foot"></div>
   <nav><button id="nL" style="display:none">Leaderboard</button><button id="nC">Comedian</button><button id="nR">Rater</button></nav>
@@ -275,7 +275,7 @@ async function delJoke(id){
 async function addJoke(text){
   var kind=kindNow();
   if(S.remote){
-    if(S.noKind&&kind==="question")throw new Error("Questions need a database update. Run the latest analytics.sql.");
+    if(S.noKind&&kind==="question")throw new Error("Polls need a database update. Run the latest analytics.sql.");
     var row={text:text,uid:S.me};if(!S.noKind)row.kind=kind;
     await api("POST","jokes",JSON.stringify(row),{Prefer:"return=minimal"});await pull();
   }
@@ -369,7 +369,7 @@ function check(text){
   }
   var pl=pool();
   for(var j=0;j<pl.length;j++){
-    if(overlap(toks(pl[j].text),t).jac>=0.7)return S.q?"Too close to a question already posted.":"Too close to a joke already posted.";
+    if(overlap(toks(pl[j].text),t).jac>=0.7)return S.q?"Too close to a poll already posted.":"Too close to a joke already posted.";
   }
   return null;
 }
@@ -485,7 +485,7 @@ function viewLeaders(){
       .catch(function(e){S.lbErr=/404|PGRST202/.test(String(e&&e.message))?"setup":"error";S.lbAt=Date.now()})
       .then(function(){S.lbBusy=false;if(S.mode==="leaders")render()});
   }
-  var h='<div class="lb"><h2>'+(S.q?"Top questioners":"Top comedians")+'</h2>';
+  var h='<div class="lb"><h2>'+(S.q?"Top pollsters":"Top comedians")+'</h2>';
   if(!S.remote)h+='<div class="none">The leaderboard needs the shared app.</div>';
   else if(S.lbErr==="setup")h+='<div class="none">Leaderboard isn’t set up yet.</div>';
   else if(S.lbErr&&!S.lb)h+='<div class="none">Can’t load the leaderboard. Try again.</div>';
@@ -494,7 +494,7 @@ function viewLeaders(){
   else{
     S.lb.forEach(function(x,i){
       var me=S.username&&x.username.toLowerCase()===S.username.toLowerCase();
-      h+='<div class="r'+(me?' me':'')+'"><div class="n">'+(i+1)+'</div><div class="u">@'+esc(x.username)+(me?' (you)':'')+'<small>'+x.jokes+' '+(S.q?'question':'joke')+(x.jokes===1?'':'s')+' · '+x.ratings+' ratings</small></div><div class="p">'+Math.round(x.pct)+'%<small>'+x.funny+' laughs</small></div></div>';
+      h+='<div class="r'+(me?' me':'')+'"><div class="n">'+(i+1)+'</div><div class="u">@'+esc(x.username)+(me?' (you)':'')+'<small>'+x.jokes+' '+(S.q?'poll':'joke')+(x.jokes===1?'':'s')+' · '+x.ratings+' ratings</small></div><div class="p">'+Math.round(x.pct)+'%<small>'+x.funny+' laughs</small></div></div>';
     });
     h+='<p class="help" style="margin-top:14px">Ranked by % funny. Needs 5+ ratings.</p>';
   }
@@ -519,7 +519,7 @@ function viewComedian(){
   var so=$("#so");if(so)so.onclick=signOut;
   bindWaitlist();
   main.querySelectorAll(".del").forEach(function(b){b.onclick=async function(){
-    if(!confirm(S.q?"Delete this question?":"Delete this joke?"))return;
+    if(!confirm(S.q?"Delete this poll?":"Delete this joke?"))return;
     try{await delJoke(b.dataset.id)}catch(e){alert("Couldn’t delete that joke.")}
     render();
   }});
@@ -543,7 +543,7 @@ function viewRater(){
   deck.forEach(function(j){if(rk[j.id]===undefined)rk[j.id]=Math.random()});
   deck.sort(function(a,b){return (a.id===S.cur?-1:b.id===S.cur?1:0)||rk[a.id]-rk[b.id]});
   if(deck.length)S.cur=deck[0].id;
-  var quick='';$("#foot").innerHTML='<button class="quick" id="qb">+ '+(S.q?"Question":"Joke")+'</button><button class="quick" id="tb" style="border-style:dashed;font-size:12px">Test: '+(S.test?'on':'off')+'</button>';$("#qb").onclick=openSheet;
+  var quick='';$("#foot").innerHTML='<button class="quick" id="qb">+ '+(S.q?"Poll":"Joke")+'</button><button class="quick" id="tb" style="border-style:dashed;font-size:12px">Test: '+(S.test?'on':'off')+'</button>';$("#qb").onclick=openSheet;
   if(!S.loaded){main.innerHTML='<div class="empty">⏳</div>';return}
   if(!deck.length){main.innerHTML='<div class="empty">'+waitlistHtml()+'</div>';bindWaitlist();return}
   var top=deck[0],next=deck[1];
@@ -613,12 +613,12 @@ $("#wlgo").onclick=async function(){
 S.q=ls("jr_theme")==="question";
 function applyMode(){
   document.documentElement.setAttribute("data-mode",S.q?"question":"joke");
-  $("#ttl").textContent=S.q?"Question Rater":"Joke Rater";
-  $("#modeBtn").textContent=S.q?"Joke Mode":"? Mode";
-  $("#nC").textContent=S.q?"Questioner":"Comedian";
+  $("#ttl").textContent=S.q?"Poll Mode":"Joke Rater";
+  $("#modeBtn").textContent=S.q?"Joke Mode":"Poll Mode";
+  $("#nC").textContent=S.q?"Pollster":"Comedian";
   $("#nR").textContent=S.q?"Answerer":"Rater";
-  $("#nL").textContent=S.q?"Top Questioners":"Leaderboard";
-  document.title=S.q?"Question Rater":"Joke Rater";
+  $("#nL").textContent=S.q?"Top Pollsters":"Leaderboard";
+  document.title=S.q?"Poll Mode":"Joke Rater";
   document.querySelector("nav").classList.toggle("q",!!S.q);
 }
 $("#modeBtn").onclick=function(){S.q=!S.q;ls("jr_theme",S.q?"question":"joke");applyMode();S.lbAt=0;S.lb=null;S.lbErr=null;render()};

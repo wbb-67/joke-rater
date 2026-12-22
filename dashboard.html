@@ -58,7 +58,7 @@ th{font-size:11px;letter-spacing:.8px;text-transform:uppercase;color:var(--muted
   <div id="dash" class="hide">
     <div class="bar">
       <div class="seg" id="seg"><button data-d="7" class="on">7 days</button><button data-d="30">30 days</button><button data-d="90">90 days</button></div>
-      <div class="seg" id="segK"><button data-k="" class="on">All</button><button data-k="joke">Jokes</button><button data-k="question">Questions</button></div>
+      <div class="seg" id="segK"><button data-k="" class="on">All</button><button data-k="joke">Jokes</button><button data-k="question">Polls</button></div>
       <span class="muted" id="upd"></span>
     </div>
 
@@ -163,7 +163,7 @@ function render(data){
     rows.slice().reverse().map(function(x){return '<tr><td>'+x.day+'</td><td>'+x.v+'</td><td>'+x.n+'</td><td>'+x.r+'</td><td>'+(x.v?pct(x.r,x.v)+'%':'–')+'</td></tr>'}).join("");
 
   /* joke creators */
-  var PL=kind==="question"?"Questions":kind==="joke"?"Jokes":"Posts",pl=PL.toLowerCase(),CL=kind==="question"?"Question creators":kind==="joke"?"Joke creators":"Creators";
+  var PL=kind==="question"?"Polls":kind==="joke"?"Jokes":"Posts",pl=PL.toLowerCase(),CL=kind==="question"?"Poll creators":kind==="joke"?"Joke creators":"Creators";
   $("#secJ").textContent=CL;$("#hJ").textContent=PL+" created per day";$("#hC").textContent="Visitors who created "+pl+", per day";$("#hT").textContent=CL+" by day";
   var has=data.jokes_daily!==undefined;
   $("#jhint").classList.toggle("hide",has);$("#jwrap").classList.toggle("hide",!has);
@@ -205,7 +205,7 @@ function render(data){
   if(hasW)$("#kpisW").innerHTML=
     kpi("Waitlist signups",data.waitlist_total,data.waitlist_recent+" in the last "+days+" days")+
     kpi("Shared an email",data.waitlist_emails,data.waitlist_total?pct(data.waitlist_emails,data.waitlist_total)+"% of signups can be contacted":"No signups yet");
-  $("#upd").textContent=noKindNote?"Run the latest analytics.sql to filter by Jokes or Questions.":"Updated "+new Date().toLocaleTimeString([], {hour:"numeric",minute:"2-digit"})+" · refreshes every minute";
+  $("#upd").textContent=noKindNote?"Run the latest analytics.sql to filter by Jokes or Polls.":"Updated "+new Date().toLocaleTimeString([], {hour:"numeric",minute:"2-digit"})+" · refreshes every minute";
 }
 
 async function load(first){
