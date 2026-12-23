@@ -1,665 +1,683 @@
-<!DOCTYPE html>
-<html lang="en">
+<!DOCTYPE html PUBLIC "-//W3C//DTD HTML 4.01//EN" "http://www.w3.org/TR/html4/strict.dtd">
+<html>
 <head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Joke Rater</title>
-<!--
-ONE-TIME SETUP FOR SHARED JOKES (Supabase, free tier). Run this in the Supabase SQL editor,
-then paste the Project URL and the publishable key (or legacy anon key) into CFG near the top of the script.
-
-create table jokes (id uuid primary key default gen_random_uuid(), text text not null check (char_length(text) between 3 and 400), uid text not null, created_at timestamptz default now());
-create table votes (uid text not null, joke_id uuid not null references jokes(id) on delete cascade, v int not null check (v in (0,1)), primary key (uid, joke_id));
-alter table jokes enable row level security;
-alter table votes enable row level security;
-create policy "read jokes" on jokes for select using (true);
-create policy "post jokes" on jokes for insert with check (true);
-create policy "read votes" on votes for select using (true);
-create policy "cast votes" on votes for insert with check (true);
-create policy "change votes" on votes for update using (true) with check (true);
-create policy "delete own jokes" on jokes for delete using (uid = (current_setting('request.headers', true)::json->>'x-uid'));
-grant delete on jokes to anon;
--->
-
-<style>
-:root{--err:#e5321b;--track:#b98b78;--navon:rgba(90,10,0,.55);--overlay:rgba(40,8,0,.55);--bg:#fff4ea;--surface:#fff;--ink:#3a1208;--muted:#8a5a48;--orange:#ff8a1f;--red:#e5321b;--grad:linear-gradient(135deg,#ff9a2e,#e5321b);--line:#f6d9c4;--shadow:0 10px 26px rgba(229,50,27,.18);
-box-sizing:border-box;padding-top:env(safe-area-inset-top,0px)}
-@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#1d0b06;--surface:#2c120a;--ink:#ffeede;--muted:#d09a80;--line:#4a2316;--shadow:0 10px 26px rgba(0,0,0,.5)}}
-:root[data-theme="dark"]{--bg:#1d0b06;--surface:#2c120a;--ink:#ffeede;--muted:#d09a80;--line:#4a2316;--shadow:0 10px 26px rgba(0,0,0,.5)}
-/* Question Rater mode: blue and green */
-:root[data-mode="question"]{--bg:#eef7fc;--surface:#fff;--ink:#0d2438;--muted:#56788f;--orange:#1fa0e8;--red:#0a6fd0;--grad:linear-gradient(135deg,#1e90ff,#12b886);--line:#cfe6f5;--shadow:0 10px 26px rgba(14,100,170,.18);--err:#d93025;--track:#8fb4c8;--navon:rgba(5,40,80,.55);--overlay:rgba(5,25,45,.55)}
-@media (prefers-color-scheme:dark){:root[data-mode="question"]:not([data-theme="light"]){--bg:#061a26;--surface:#0d2a3b;--ink:#e6f4ff;--muted:#8fb9d3;--line:#1b4560;--shadow:0 10px 26px rgba(0,0,0,.5);--red:#4db2ff;--err:#ff6b5e;--track:#4a7690}}
-:root[data-mode="question"][data-theme="dark"]{--bg:#061a26;--surface:#0d2a3b;--ink:#e6f4ff;--muted:#8fb9d3;--line:#1b4560;--shadow:0 10px 26px rgba(0,0,0,.5);--red:#4db2ff;--err:#ff6b5e;--track:#4a7690}
-*{box-sizing:border-box}
-html,body{height:100%}
-body{margin:0;background:var(--bg);color:var(--ink);font-family:"Trebuchet MS","Segoe UI",system-ui,sans-serif;overflow:hidden}
-#app{height:100%;display:flex;flex-direction:column}
-header{position:relative;background:var(--grad);color:#fff;text-align:center;height:44px;line-height:44px;flex:none;font-weight:900;font-size:18px;letter-spacing:.5px}
-main{flex:1;overflow-y:auto;max-width:520px;width:100%;margin:0 auto;padding:16px 14px 20px}
-/* bottom nav: 14px tall */
-nav{display:flex;height:44px;flex:none;background:var(--grad);box-sizing:content-box;padding-bottom:env(safe-area-inset-bottom,0px)}
-nav button{flex:1;height:44px;border:0;margin:0;padding:0;background:transparent;color:#fff;font:800 14px/44px "Trebuchet MS","Segoe UI",system-ui,sans-serif;letter-spacing:.8px;text-transform:uppercase;cursor:pointer;opacity:.85}
-@media (max-width:360px){header{text-align:left;padding-left:14px}}
-nav.three button{font-size:12px;letter-spacing:.3px;min-width:0;display:flex;align-items:center;justify-content:center;text-align:center;white-space:normal;line-height:14px;padding:0 4px}
-nav.three.q button{font-size:11px;letter-spacing:0}
-:root[data-mode="joke"] #modeBtn{background:#1e88e5}
-:root[data-mode="question"] #modeBtn{background:#f57c00}
-header button{position:absolute;right:8px;top:9px;height:26px;line-height:26px;padding:0 10px;border:0;border-radius:0;background:rgba(255,255,255,.24);color:#fff;font:800 11px/26px "Trebuchet MS","Segoe UI",system-ui,sans-serif;letter-spacing:0;cursor:pointer}
-nav button.on{background:var(--navon);box-shadow:inset 0 2px 4px rgba(0,0,0,.55);opacity:1;transform:translateY(1px)}
-/* comedian */
-textarea{width:100%;min-height:42vh;border:2px solid var(--line);background:var(--surface);color:var(--ink);border-radius:18px;padding:16px;font:600 20px/1.35 "Trebuchet MS","Segoe UI",system-ui,sans-serif;resize:none;outline:none}
-textarea:focus{border-color:var(--orange)}
-.wrap{position:relative}
-#jt{border:0;background:transparent;text-align:center;font-size:24px;padding:calc(21vh - 14px) 8px 16px;caret-color:var(--red);min-height:42vh}
-#jt.e{caret-color:transparent}
-.cur{position:absolute;left:50%;top:calc(21vh - 14px);width:3px;height:32px;margin-left:-1px;background:var(--red);border-radius:2px;animation:bl 1s steps(1) infinite;pointer-events:none}
-.cur.hide{display:none}
-@keyframes bl{50%{opacity:0}}
-.go{display:block;width:100%;margin-top:10px;background:var(--grad);color:#fff;border:0;padding:14px;border-radius:999px;font:800 16px "Trebuchet MS","Segoe UI",system-ui,sans-serif;cursor:pointer;box-shadow:var(--shadow)}
-.go:disabled{opacity:.5}
-h2{font-size:14px;letter-spacing:1px;text-transform:uppercase;color:var(--muted);margin:24px 0 10px}
-.row{background:var(--surface);border:2px solid var(--line);border-radius:16px;padding:14px;margin-bottom:10px}
-.row .t{white-space:pre-wrap;font-weight:600;line-height:1.35;font-size:15px}
-.bar{height:22px;border-radius:99px;background:var(--track);overflow:hidden;margin:8px 0 8px}
-.pct{display:flex;justify-content:space-between;font-size:32px;font-weight:900;line-height:1;margin-top:14px}
-.pct span:first-child{color:var(--red)}
-.pct span:last-child{color:var(--muted)}
-.bar i{display:block;height:100%;background:var(--grad)}
-.meta{display:flex;justify-content:space-between;font-size:13px;font-weight:700;color:var(--muted)}
-.none{text-align:center;color:var(--muted);padding:20px}
-.err{color:var(--err);font-weight:700;font-size:13px;text-align:center;margin-top:8px}
-.err:empty{display:none}
-body.authing nav,body.authing #foot{display:none}
-.auth{max-width:360px;margin:7vh auto 0;text-align:center}
-.auth input{width:100%;padding:14px;border:2px solid var(--line);border-radius:14px;background:var(--surface);color:var(--ink);font-size:17px;font-weight:600;margin:0 0 10px;font-family:inherit;text-align:center}
-.auth input:focus{border-color:var(--orange);outline:none}
-.auth .seg{display:flex;margin-bottom:18px}
-.auth .seg button{flex:1;border:2px solid var(--line);background:var(--surface);color:var(--muted);padding:10px 6px;font:800 14px "Trebuchet MS","Segoe UI",system-ui,sans-serif;cursor:pointer}
-.auth .seg button:first-child{border-radius:999px 0 0 999px}
-.auth .seg button:last-child{border-radius:0 999px 999px 0}
-.auth .seg button.on{background:var(--grad);color:#fff;border-color:transparent}
-.auth .help{margin:-4px 0 12px}
-.alinks{display:flex;justify-content:space-between;margin-top:12px}
-.alinks button,.acct button{background:none;border:0;color:var(--red);font:800 13px "Trebuchet MS","Segoe UI",system-ui,sans-serif;text-decoration:underline;cursor:pointer;padding:4px}
-.acct{text-align:center;color:var(--muted);font-size:13px;margin-top:22px}
-.wlmid{position:absolute;left:0;right:0;top:calc(21vh + 46px);text-align:center;pointer-events:none}
-.wlmid .wlbtn{pointer-events:auto}
-.wlbtn{background:none;border:0;color:var(--red);border-radius:14px;padding:8px 16px;font:800 13px "Trebuchet MS","Segoe UI",system-ui,sans-serif;cursor:pointer}
-.wlok{color:var(--muted);font-size:12px;font-weight:700;padding:6px 0 2px}
-.wlt{font-weight:900;font-size:20px;text-align:center;margin-bottom:4px}
-.sheet input{width:100%;padding:14px;border:2px solid var(--line);border-radius:14px;background:var(--surface);color:var(--ink);font-size:17px;font-weight:600;margin:0 0 8px;font-family:inherit;text-align:center}
-.sheet input:focus{border-color:var(--orange);outline:none}
-.lb h2{margin:0 0 12px}
-.lb .r{display:flex;align-items:center;gap:12px;background:var(--surface);border:2px solid var(--line);border-radius:16px;padding:12px 14px;margin-bottom:10px}
-.lb .r.me{border-color:var(--orange);box-shadow:var(--shadow)}
-.lb .n{flex:none;width:34px;height:34px;border-radius:50%;background:var(--grad);color:#fff;font-weight:900;display:flex;align-items:center;justify-content:center;font-size:16px}
-.lb .u{flex:1;min-width:0;font-weight:800;font-size:16px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.lb .u small{display:block;font-weight:700;font-size:12px;color:var(--muted)}
-.lb .p{text-align:right;font-weight:900;font-size:24px;color:var(--red);line-height:1}
-.lb .p small{display:block;font-weight:700;font-size:12px;color:var(--muted);margin-top:3px}
-.help{text-align:center;color:var(--muted);font-weight:700;font-size:13px;margin:8px 0 0}
-.dl{text-align:right;margin-top:4px}
-.del{background:none;border:0;padding:4px 0;color:var(--muted);font:700 12px "Trebuchet MS","Segoe UI",system-ui,sans-serif;text-decoration:underline;cursor:pointer}
-/* rater */
-.deck{position:relative;height:min(52vh,380px);margin:4px 0 18px;touch-action:pan-y}
-.card{position:absolute;inset:0;background:var(--surface);border-radius:24px;box-shadow:var(--shadow);border:2px solid var(--line);padding:24px 20px;display:flex;align-items:center;justify-content:center;text-align:center;user-select:none;cursor:grab;will-change:transform}
-.card.back{transform:scale(.94) translateY(14px);opacity:.6;cursor:default}
-.card .txt{font-size:22px;line-height:1.35;font-weight:700;white-space:pre-wrap;overflow:auto;max-height:100%}
-.stamp{position:absolute;top:20px;font-size:28px;font-weight:900;border:4px solid;border-radius:12px;padding:2px 12px;opacity:0}
-.stamp.l{left:16px;color:var(--muted);border-color:var(--muted);transform:rotate(-14deg)}
-.stamp.r{right:16px;color:var(--red);border-color:var(--red);transform:rotate(14deg)}
-.btns{display:flex;justify-content:center;gap:34px}
-.btns button{width:72px;height:72px;border-radius:50%;border:0;font-size:32px;cursor:pointer;box-shadow:var(--shadow);background:var(--surface)}
-.btns .no{border:3px solid var(--track)}
-.btns .yes{background:var(--grad)}
-.quick{display:block;margin:22px auto 0;background:none;border:2px solid var(--orange);color:var(--red);padding:10px 22px;border-radius:999px;font:800 14px "Trebuchet MS","Segoe UI",system-ui,sans-serif;cursor:pointer}
-.empty{text-align:center;padding:60px 10px;color:var(--muted);font-size:48px}
-.empty p{font-size:15px;margin:8px 0 0}
-/* quick sheet */
-#foot{flex:none;text-align:center;padding:8px 0 10px;position:relative}
-#foot .quick{display:inline-block;margin:0 5px}
-#foot #tb{position:absolute;right:10px;top:50%;transform:translateY(-50%);margin:0;padding:6px 10px}
-.sheet{position:fixed;inset:0;background:var(--overlay);display:none;align-items:flex-end;justify-content:center;z-index:5}
-.sheet.open{display:flex}
-.sheet .in{background:var(--bg);width:100%;max-width:520px;border-radius:24px 24px 0 0;padding:16px 14px calc(18px + env(safe-area-inset-bottom,0px))}
-.sheet textarea{min-height:120px;font-size:18px}
-.note{background:var(--surface);border:2px dashed var(--orange);border-radius:12px;padding:8px 10px;font-size:12px;color:var(--muted);margin-bottom:10px}
-</style>
+  <meta http-equiv="Content-Type" content="text/html; charset=utf-8">
+  <meta http-equiv="Content-Style-Type" content="text/css">
+  <title></title>
+  <meta name="Generator" content="Cocoa HTML Writer">
+  <meta name="CocoaVersion" content="2775.2">
+  <style type="text/css">
+    p.p1 {margin: 0.0px 0.0px 0.0px 0.0px; font: 12.0px Helvetica}
+    p.p2 {margin: 0.0px 0.0px 0.0px 0.0px; font: 12.0px Helvetica; min-height: 14.0px}
+  </style>
 </head>
 <body>
-<div id="app">
-  <header><span id="ttl">Joke Rater</span><button id="modeBtn" type="button">Poll Mode</button></header>
-  <main id="main"></main>
-  <div id="foot"></div>
-  <nav><button id="nL" style="display:none">Leaderboard</button><button id="nC">Comedian</button><button id="nR">Rater</button></nav>
-</div>
-<div class="sheet" id="wsheet"><div class="in">
-  <div class="wlt">Join the Waitlist for the Full Version</div>
-  <input id="wem" type="email" placeholder="Email (optional)" autocomplete="email" autocapitalize="none" autocorrect="off" spellcheck="false">
-  <div class="help" style="margin:0 0 8px">Add an email if you want to hear when it’s live.</div>
-  <div class="err" id="wlerr"></div>
-  <button class="go" id="wlgo">Join the Waitlist</button>
-</div></div>
-<div class="sheet" id="sheet"><div class="in">
-  <textarea id="qt" maxlength="400" placeholder="Your joke…"></textarea>
-  <div class="err" id="qerr"></div>
-  <button class="go" id="qg">Post</button>
-</div></div>
-
-<script>
-(function(){
-"use strict";
-var S={mode:"rater",jokes:[],votes:{},me:"local",db:null,local:false,loaded:false,draft:""};
-var main=document.getElementById("main"),busy=false;
-function $(s){return document.querySelector(s)}
-function esc(t){var d=document.createElement("div");d.textContent=t;return d.innerHTML}
-function myVotes(){return S.votes[S.me]||{}}
-function stats(id){var f=0,n=0;for(var u in S.votes){var v=S.votes[u][id];if(v===1)f++;else if(v===0)n++}return{f:f,n:n,t:f+n}}
-
-var CFG={URL:"https://clvlhckmdyshdovouxus.supabase.co",KEY:"sb_publishable_kwGKSuyy4xOn-tMDsx0m0A_FNslTmAK"}; /* paste your Supabase Project URL and anon key here to share jokes between everyone */
-/* Leaderboard tab. false = hidden from everyone. Set to true when you are ready to release it.
-   To preview it only in your own browser while it is hidden, open the site with ?leaderboard=1
-   (and ?leaderboard=0 to turn the preview off). */
-var FEATURES={leaderboard:false,waitlist:true}; /* waitlist:false hides the waitlist button */
-(function(){try{var q=new URLSearchParams(location.search).get("leaderboard");if(q==="1")localStorage.setItem("jr_lb","1");if(q==="0")localStorage.removeItem("jr_lb")}catch(e){}})();
-function leaderboardOn(){return !!FEATURES.leaderboard||ls("jr_lb")==="1"}
-function ls(k,v){try{if(v===undefined)return localStorage.getItem(k);localStorage.setItem(k,v)}catch(e){return null}}
-function newId(){return (window.crypto&&crypto.randomUUID)?crypto.randomUUID():"u"+Math.random().toString(36).slice(2)+Date.now().toString(36)}
-var AUTH={tok:null,rt:null,exp:0,uid:null};
-S.authed=false;S.username="";S.poll=null;
-function jwtGuest(tok){try{return JSON.parse(atob(String(tok).split(".")[1].replace(/-/g,"+").replace(/_/g,"/"))).is_anonymous===true}catch(e){return false}}
-function saveSess(r){
-  AUTH.tok=r.access_token;AUTH.rt=r.refresh_token;AUTH.exp=Date.now()+(r.expires_in||3600)*1000;S.guest=jwtGuest(AUTH.tok);
-  if(r.user&&r.user.id)AUTH.uid=r.user.id;
-  ls("jr_sess",JSON.stringify({tok:AUTH.tok,rt:AUTH.rt,exp:AUTH.exp,uid:AUTH.uid}));
-}
-async function authCall(path,body,token){
-  var h={apikey:CFG.KEY,"Content-Type":"application/json"};
-  if(token)h.Authorization="Bearer "+token;
-  var r=await fetch(CFG.URL.replace(/\/$/,"")+"/auth/v1/"+path,{method:"POST",headers:h,body:JSON.stringify(body||{})});
-  var t="",j=null;try{t=await r.text();j=t?JSON.parse(t):null}catch(x){}
-  if(!r.ok){var e=new Error((j&&(j.msg||j.message||j.error_description))||("auth "+r.status));e.status=r.status;e.code=j&&(j.error_code||j.code);throw e}
-  return j;
-}
-function signOutLocal(){
-  AUTH.tok=null;AUTH.rt=null;AUTH.exp=0;AUTH.uid=null;ls("jr_sess",null);
-  clearInterval(S.poll);S.guest=false;S.wlJoined=false;S.lb=null;S.lbErr=null;S.authed=false;S.username="";S.jokes=[];S.votes={};S.loaded=false;S.me="local";
-  A.step="user";A.err="";render();
-}
-var refreshing=null;
-function ensureFresh(){
-  if(!AUTH.tok||AUTH.exp-Date.now()>60000)return Promise.resolve();
-  if(!refreshing)refreshing=authCall("token?grant_type=refresh_token",{refresh_token:AUTH.rt})
-    .then(function(r){saveSess(r)})
-    .catch(function(e){if(e&&(e.status===400||e.status===401||e.status===403))signOutLocal()})
-    .then(function(){refreshing=null});
-  return refreshing;
-}
-async function api(method,path,body,extra){
-  await ensureFresh();
-  var h={apikey:CFG.KEY,"Content-Type":"application/json"};
-  var tok=AUTH.tok||(CFG.KEY.indexOf("eyJ")===0?CFG.KEY:null); /* legacy JWT keys work as a bearer too */
-  if(tok)h.Authorization="Bearer "+tok;
-  if(extra)for(var k in extra)h[k]=extra[k];
-  var r=await fetch(CFG.URL.replace(/\/$/,"")+"/rest/v1/"+path,{method:method,headers:h,body:body});
-  if(!r.ok){var tx="";try{tx=await r.text()}catch(x){}throw new Error("api "+r.status+(tx?" "+tx.slice(0,140):""))}
-  var t=await r.text();return t?JSON.parse(t):null;
-}
-/* Joke Rater and Question Rater keep separate posts: every post is a "joke" or a "question". */
-function kindNow(){return S.q?"question":"joke"}
-function pool(){var k=kindNow();return S.jokes.filter(function(j){return (j.kind||"joke")===k})}
-async function pull(){
-  try{
-    var jq=function(){return api("GET","jokes?select=id,text,uid,created_at"+(S.noKind?"":",kind")+"&order=created_at.desc")};
-    var jr;
-    try{jr=await jq()}catch(e){if(!S.noKind&&/kind/i.test(String(e&&e.message))){S.noKind=true;jr=await jq()}else throw e} /* database not updated yet: everything counts as a joke */
-    var vr=await api("GET","votes?select=uid,joke_id,v");
-    S.jokes=jr.map(function(j){return{id:j.id,text:j.text,uid:j.uid,kind:j.kind||"joke",createdAt:Date.parse(j.created_at)}});
-    var v={};vr.forEach(function(x){(v[x.uid]=v[x.uid]||{})[x.joke_id]=x.v});
-    v[S.me]=Object.assign({},v[S.me]||{},myVotes());
-    S.votes=v;
-  }catch(e){}
-  S.loaded=true;if(!busy&&!typing())render();
-}
-function track(){
-  try{
-    var q=new URLSearchParams(location.search);
-    if(q.get("owner")==="1")ls("jr_owner","1");
-    if(q.get("owner")==="0")ls("jr_owner","0");
-    if(!S.remote||!S.authed||ls("jr_notrack")||ls("jr_owner")==="1")return;
-    var d=new Date().toLocaleDateString("en-CA",{timeZone:"America/New_York"}),key=d+"|"+S.me;
-    if(ls("jr_seen")===key)return;
-    api("POST","visits",JSON.stringify({uid:S.me}),{Prefer:"return=minimal"})
-      .then(function(){ls("jr_seen",key)})
-      .catch(function(e){if(String(e&&e.message).indexOf("409")>-1)ls("jr_seen",key)});
-  }catch(e){}
-}
-async function afterSignIn(){
-  S.me=AUTH.uid;S.authed=true;S.jokes=[];S.votes={};S.loaded=false;
-  render();
-  try{var pr=await api("GET","profiles?select=username&id=eq."+encodeURIComponent(AUTH.uid));if(pr&&pr[0]&&pr[0].username)S.username=pr[0].username}catch(e){}
-  try{var wr=await api("GET","waitlist?select=uid&uid=eq."+encodeURIComponent(AUTH.uid));if(wr&&wr.length){S.wlJoined=true;ls("jr_wl_"+S.me,"1")}}catch(e){}
-  track();await pull();
-  clearInterval(S.poll);S.poll=setInterval(pull,8000);
-  if(S.mode==="comedian")render();
-}
-async function init(){
-  S.remote=!!(CFG.URL&&CFG.KEY);
-  if(!S.remote){
-    S.me=ls("jr_uid")||newId();ls("jr_uid",S.me);
-    try{S.jokes=JSON.parse(ls("jr_jokes")||"[]")}catch(e){S.jokes=[]}
-    try{S.votes[S.me]=JSON.parse(ls("jr_votes")||"{}")}catch(e){}
-    S.loaded=true;render();return;
-  }
-  var sv=null;try{sv=JSON.parse(ls("jr_sess")||"null")}catch(e){}
-  if(sv&&sv.tok&&sv.rt&&sv.uid){
-    AUTH.tok=sv.tok;AUTH.rt=sv.rt;AUTH.exp=sv.exp||0;AUTH.uid=sv.uid;S.me=sv.uid;S.authed=true;S.guest=jwtGuest(sv.tok);
-    await ensureFresh();
-    if(S.authed)await afterSignIn();
-  }else render();
-}
-function typing(){var a=document.activeElement;return a&&a.tagName==="TEXTAREA"}
-async function castVote(id,v){
-  var mv=Object.assign({},myVotes());mv[id]=v;S.votes[S.me]=mv;
-  if(S.remote){try{await api("POST","votes",JSON.stringify({uid:S.me,joke_id:id,v:v}),{Prefer:"resolution=merge-duplicates,return=minimal"})}catch(e){}}
-  else ls("jr_votes",JSON.stringify(mv));
-}
-async function delJoke(id){
-  if(S.remote){
-    var r=await api("DELETE","jokes?id=eq."+encodeURIComponent(id),null,{"x-uid":S.me,Prefer:"return=representation"});
-    if(!r||!r.length)throw new Error("not deleted");
-  }
-  S.jokes=S.jokes.filter(function(j){return j.id!==id});
-  if(!S.remote)ls("jr_jokes",JSON.stringify(S.jokes));
-  else await pull();
-}
-async function addJoke(text){
-  var kind=kindNow();
-  if(S.remote){
-    if(S.noKind&&kind==="question")throw new Error("Polls need a database update. Run the latest analytics.sql.");
-    var row={text:text,uid:S.me};if(!S.noKind)row.kind=kind;
-    await api("POST","jokes",JSON.stringify(row),{Prefer:"return=minimal"});await pull();
-  }
-  else{S.jokes.unshift({id:"l"+Date.now(),text:text,uid:S.me,kind:kind,createdAt:Date.now()});ls("jr_jokes",JSON.stringify(S.jokes))}
-}
-
-/* ---- originality check ---- */
-var BLOCK=[
-"why did the chicken cross the road to get to the other side",
-"why dont scientists trust atoms because they make up everything",
-"i told my wife she was drawing her eyebrows too high she looked surprised",
-"im reading a book about anti gravity its impossible to put down",
-"what do you call a fake noodle an impasta",
-"why did the scarecrow win an award because he was outstanding in his field",
-"i used to hate facial hair but then it grew on me",
-"parallel lines have so much in common its a shame theyll never meet",
-"what do you call cheese that isnt yours nacho cheese",
-"why couldnt the bicycle stand up by itself because it was two tired",
-"im on a seafood diet i see food and i eat it",
-"time flies like an arrow fruit flies like a banana",
-"a horse walks into a bar the bartender asks why the long face",
-"why did the tomato turn red because it saw the salad dressing",
-"i would tell you a joke about construction but im still working on it",
-"whats the best thing about switzerland i dont know but the flag is a big plus",
-"did you hear about the claustrophobic astronaut he just needed a little space",
-"what do you call a bear with no teeth a gummy bear",
-"why did the math book look sad because it had too many problems",
-"how does a penguin build its house igloos it together",
-"what did the ocean say to the beach nothing it just waved",
-"why dont skeletons fight each other they dont have the guts",
-"what do you call a sleeping bull a bulldozer",
-"why did the golfer bring two pairs of pants in case he got a hole in one",
-"i only know 25 letters of the alphabet i dont know y",
-"whats orange and sounds like a parrot a carrot",
-"how do you organize a space party you planet",
-"why cant you hear a pterodactyl go to the bathroom because the p is silent",
-"why did the bicycle fall over because it was two tired",
-"i invented a new word plagiarism",
-"what do you call a factory that makes okay products a satisfactory",
-"why did the cookie go to the doctor because it felt crummy",
-"what do you call a dinosaur with an extensive vocabulary a thesaurus",
-"i got a job at a bakery because i kneaded dough",
-"how do you make a tissue dance you put a little boogie in it",
-"why was the math lecture so long the professor kept going off on a tangent",
-"what do you call a pile of cats a meowtain",
-"why do bees have sticky hair because they use honeycombs",
-"what did one wall say to the other wall ill meet you at the corner",
-"what did the zero say to the eight nice belt",
-"why did the invisible man turn down the job offer he couldnt see himself doing it",
-"i asked my dog whats two minus two he said nothing",
-"why did the coffee file a police report it got mugged",
-"whats the difference between a poorly dressed man on a tricycle and a well dressed man on a bicycle attire",
-"i chose to be a vegetarian but its really not my beef",
-"what do you call a boomerang that doesnt come back a stick"
-];
-var BT=[];
-function toks(t){return t.toLowerCase().replace(/[\u2019']/g,"").replace(/[^a-z0-9\s]/g," ").split(/\s+/).filter(Boolean)}
-BLOCK.forEach(function(x){BT.push(toks(x))});
-try{fetch("blocked-jokes.json").then(function(r){return r.ok?r.json():[]}).then(function(a){
-  if(Array.isArray(a))a.forEach(function(x){if(typeof x==="string"&&x.length>8)BT.push(toks(x))});
-}).catch(function(){})}catch(e){}
-function overlap(a,b){
-  var sa={},sb={},ka=0,kb=0,i=0,w;
-  a.forEach(function(x){sa[x]=1});b.forEach(function(x){sb[x]=1});
-  for(w in sa){ka++;if(sb[w])i++}for(w in sb)kb++;
-  return{contain:ka?i/ka:0,jac:(ka+kb-i)?i/(ka+kb-i):0};
-}
-var BADW=Object.create(null);
-("fuck fucks fucked fucking fucker fuckers motherfucker motherfuckers fck fuk fuc fk shit shits shitty shitting bullshit sht shyt bullsht bitch bitches bitchy biatch btch bastard bastards asshole assholes ahole arsehole dumbass jackass dick dicks dickhead pussy pussies cunt cunts twat wank wanker whore whores slut sluts piss pissed pissing tits porn porno penis vagina boner blowjob handjob dildo orgasm cum douche douchebag wtf stfu nigger niggers nigga niggas faggot faggots fag fags retard retarded tranny spic kike chink").split(" ").forEach(function(w){BADW[w]=1});
-var STEMS=["fuck","shit","bitch","cunt","whore","slut"];
-try{fetch("blocked-words.json").then(function(r){return r.ok?r.json():[]}).then(function(a){
-  if(Array.isArray(a))a.forEach(function(x){if(typeof x==="string"&&x.trim())BADW[x.trim().toLowerCase()]=1});
-}).catch(function(){})}catch(e){}
-var LEET={"@":"a","$":"s","0":"o","1":"i","3":"e","4":"a","5":"s","7":"t"};
-function profane(text){
-  var x=text.toLowerCase().replace(/[@$013457]/g,function(c){return LEET[c]});
-  x=x.replace(/[\u2019']/g,"").replace(/\*/g,"").replace(/(.)\1{2,}/g,"$1");
-  if(/(^|[^a-z])f[\s.\-_]{1,2}u[\s.\-_]{1,2}c[\s.\-_]{1,2}k/.test(x)||/(^|[^a-z])s[\s.\-_]{1,2}h[\s.\-_]{1,2}i[\s.\-_]{1,2}t/.test(x))return true;
-  var w=x.split(/[^a-z]+/).filter(Boolean);
-  for(var i=0;i<w.length;i++){
-    if(BADW[w[i]])return true;
-    for(var j=0;j<STEMS.length;j++)if(w[i].indexOf(STEMS[j])===0)return true;
-  }
-  return false;
-}
-function check(text){
-  if(profane(text))return S.q?"Keep it clean. No profanity.":"Clean humor only. No profanity.";
-  var t=toks(text);if(t.length<3)return null;
-  if(!S.q)for(var i=0;i<BT.length;i++){
-    if(BT[i].length>=5&&overlap(BT[i],t).contain>=0.8)return "That one\u2019s a classic. Try something original.";
-  }
-  var pl=pool();
-  for(var j=0;j<pl.length;j++){
-    if(overlap(toks(pl[j].text),t).jac>=0.7)return S.q?"Too close to a poll already posted.":"Too close to a joke already posted.";
-  }
-  return null;
-}
-
-/* ---- sign in (username + optional password) ---- */
-/* Supabase needs an email-shaped login, so each username gets a private placeholder address.
-   No email is ever sent. Change EMAIL_DOMAIN only if sign-up says the address is invalid. */
-var EMAIL_DOMAIN="example.com";
-var A={mode:"in",step:"user",username:"",pw:"",pwMode:"pw",err:""};
-function synEmail(u){return u.toLowerCase()+"@"+EMAIL_DOMAIN}
-function openPw(u){return "open:"+u.toLowerCase()+":jokerater"} /* used for accounts with no password */
-function authMsg(e){
-  var m=String((e&&e.message)||""),c=String((e&&e.code)||"");
-  if(c==="user_already_exists"||/already registered|already been registered/i.test(m))return "That username is taken.";
-  if(c==="weak_password"||/password should|weak/i.test(m))return "Password needs 6 or more characters.";
-  if(c==="signup_disabled")return "Sign-ups are turned off.";
-  if(c==="email_address_invalid"||/email address.*invalid|invalid.*email/i.test(m))return "Sign-up isn’t ready yet. Try again later.";
-  if(e&&(e.status===429||/rate limit/i.test(m)||/rate_limit/.test(c)))return "Too many tries. Wait a minute and try again.";
-  if(/Failed to fetch|NetworkError/i.test(m))return "Can’t reach the server. Try again.";
-  return m||"Something went wrong.";
-}
-async function passwordLogin(un,pw){
-  try{return await authCall("token?grant_type=password",{email:synEmail(un),password:pw})}
-  catch(e){if(e&&(e.status===400||e.status===422)&&!/rate/i.test(String(e.message)))return null;throw e}
-}
-async function finishLogin(r,un){
-  saveSess(r);S.username=un;A.step="user";A.pw="";A.err="";
-  await afterSignIn();
-}
-function viewAuth(){
-  var locked=A.mode==="in"&&A.step==="pass";
-  var h='<div class="auth"><div class="seg"><button data-m="in" class="'+(A.mode==="in"?"on":"")+'">Sign in</button><button data-m="new" class="'+(A.mode==="new"?"on":"")+'">Create account</button></div>';
-  h+='<input id="au" placeholder="Username" maxlength="20" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false"'+(locked?" readonly":"")+' value="'+esc(A.username)+'">';
-  if(A.mode==="new"){
-    h+='<div class="help">3–20 letters, numbers or _</div>';
-    h+='<div class="seg"><button data-p="pw" class="'+(A.pwMode==="pw"?"on":"")+'">Password</button><button data-p="none" class="'+(A.pwMode==="none"?"on":"")+'">No password</button></div>';
-    if(A.pwMode==="pw")h+='<input id="ap" type="password" placeholder="Password (6+ characters)" autocomplete="new-password" value="'+esc(A.pw)+'"><div class="help">Passwords can’t be reset, so remember it.</div>';
-    else h+='<div class="help">Anyone who knows your username can sign in as you.</div>';
-    h+='<button class="go" id="asend">Create account</button>';
-  }else{
-    if(locked)h+='<input id="ap" type="password" placeholder="Password" autocomplete="current-password">';
-    h+='<button class="go" id="asend">'+(locked?"Sign in":"Continue")+'</button>';
-    if(locked)h+='<div class="alinks"><button id="aback">Back</button><span></span></div>';
-  }
-  if(!locked)h+='<div class="alinks" style="justify-content:center"><button id="aguest">Continue as guest</button></div>';
-  h+='<div class="err" id="aerr">'+esc(A.err)+'</div></div>';
-  main.innerHTML=h;
-  function grab(){var u=$("#au"),p=$("#ap");if(u)A.username=u.value;if(p)A.pw=p.value}
-  main.querySelectorAll(".seg button[data-m]").forEach(function(b){b.onclick=function(){grab();A.mode=b.dataset.m;A.step="user";A.pw="";A.err="";viewAuth()}});
-  main.querySelectorAll(".seg button[data-p]").forEach(function(b){b.onclick=function(){grab();A.pwMode=b.dataset.p;A.pw="";A.err="";viewAuth()}});
-  var sd=$("#asend");
-  sd.onclick=function(){grab();if(A.mode==="new")createAccount();else if(A.step==="pass")signInWithPassword();else continueSignIn()};
-  main.querySelectorAll("input").forEach(function(i){i.addEventListener("keydown",function(ev){if(ev.key==="Enter")sd.click()})});
-  var bk=$("#aback");if(bk)bk.onclick=function(){A.step="user";A.pw="";A.err="";viewAuth()};
-  var gb=$("#aguest");if(gb)gb.onclick=guestSignIn;
-  var pf=$("#ap");if(pf&&locked)pf.focus();
-}
-function busyBtn(t){var b=$("#asend");if(b){b.disabled=true;b.textContent=t}}
-async function guestSignIn(){
-  var b=$("#aguest");if(b){b.disabled=true;b.textContent="One moment…"}
-  try{
-    var r=await authCall("signup",{data:{}}); /* no email or password = a guest account */
-    if(!r||!r.access_token){A.err="Guest accounts aren’t available yet.";return viewAuth()}
-    saveSess(r);S.username="";A.step="user";A.err="";
-    await afterSignIn();return;
-  }catch(e){
-    A.err=(e&&e.code==="anonymous_provider_disabled")||/anonymous/i.test(String(e&&e.message))?"Guest accounts aren’t turned on yet.":authMsg(e);
-  }
-  viewAuth();
-}
-async function continueSignIn(){
-  var un=(A.username||"").trim();
-  if(!/^[A-Za-z0-9_]{3,20}$/.test(un)){A.err="Enter your username.";return viewAuth()}
-  busyBtn("Checking…");
-  try{
-    var free=await api("POST","rpc/username_available",JSON.stringify({u:un}));
-    if(free!==false){A.err="No account with that username. Try Create account.";return viewAuth()}
-    var r=await passwordLogin(un,openPw(un));
-    if(r){await finishLogin(r,un);return}
-    A.step="pass";A.pw="";A.err="";
-  }catch(e){A.err=authMsg(e)}
-  viewAuth();
-}
-async function signInWithPassword(){
-  var un=(A.username||"").trim();
-  if(!A.pw){A.err="Enter your password.";return viewAuth()}
-  busyBtn("Signing in…");
-  try{
-    var r=await passwordLogin(un,A.pw);
-    if(!r){A.err="Wrong password.";A.pw="";return viewAuth()}
-    await finishLogin(r,un);return;
-  }catch(e){A.err=authMsg(e)}
-  viewAuth();
-}
-async function createAccount(){
-  var un=(A.username||"").trim();
-  if(!/^[A-Za-z0-9_]{3,20}$/.test(un)){A.err="Username: 3–20 letters, numbers or _.";return viewAuth()}
-  if(profane(un)){A.err="Pick a clean username.";return viewAuth()}
-  if(A.pwMode==="pw"&&A.pw.length<6){A.err="Password needs 6 or more characters.";return viewAuth()}
-  busyBtn("Creating…");
-  try{
-    var free=await api("POST","rpc/username_available",JSON.stringify({u:un}));
-    if(free===false){A.err="That username is taken.";return viewAuth()}
-    var r=await authCall("signup",{email:synEmail(un),password:A.pwMode==="pw"?A.pw:openPw(un),data:{username:un}});
-    if(!r||!r.access_token){A.err="Sign-up isn’t ready yet. (Owner: turn off “Confirm email” in Supabase.)";return viewAuth()}
-    await finishLogin(r,un);return;
-  }catch(e){A.err=authMsg(e)}
-  viewAuth();
-}
-function signOut(){
-  if(S.guest&&!confirm("Signing out deletes this guest account’s history. Sign out anyway?"))return;
-  try{if(AUTH.tok)fetch(CFG.URL.replace(/\/$/,"")+"/auth/v1/logout",{method:"POST",headers:{apikey:CFG.KEY,Authorization:"Bearer "+AUTH.tok}}).catch(function(){})}catch(e){}
-  signOutLocal();
-}
-
-/* ---- Leaders ---- */
-function viewLeaders(){
-  $("#foot").innerHTML="";
-  var kk=kindNow();
-  if(S.lbKind!==kk){S.lb=null;S.lbErr=null}
-  var fresh=S.lb&&Date.now()-S.lbAt<30000;
-  if(!fresh&&!S.lbBusy&&S.remote){
-    S.lbBusy=true;
-    var lbCall=function(a){return api("POST","rpc/get_leaderboard",JSON.stringify(a))};
-    lbCall({kind_filter:kk})
-      .catch(function(e){if(kk==="joke"&&/404|PGRST202/.test(String(e&&e.message)))return lbCall({});throw e}) /* older database function */
-      .then(function(r){S.lb=r||[];S.lbKind=kk;S.lbErr=null;S.lbAt=Date.now()})
-      .catch(function(e){S.lbErr=/404|PGRST202/.test(String(e&&e.message))?"setup":"error";S.lbAt=Date.now()})
-      .then(function(){S.lbBusy=false;if(S.mode==="leaders")render()});
-  }
-  var h='<div class="lb"><h2>'+(S.q?"Top askers":"Top comedians")+'</h2>';
-  if(!S.remote)h+='<div class="none">The leaderboard needs the shared app.</div>';
-  else if(S.lbErr==="setup")h+='<div class="none">Leaderboard isn’t set up yet.</div>';
-  else if(S.lbErr&&!S.lb)h+='<div class="none">Can’t load the leaderboard. Try again.</div>';
-  else if(!S.lb)h+='<div class="empty">⏳</div>';
-  else if(!S.lb.length)h+='<div class="none">No one has 5 ratings yet.</div>';
-  else{
-    S.lb.forEach(function(x,i){
-      var me=S.username&&x.username.toLowerCase()===S.username.toLowerCase();
-      h+='<div class="r'+(me?' me':'')+'"><div class="n">'+(i+1)+'</div><div class="u">@'+esc(x.username)+(me?' (you)':'')+'<small>'+x.jokes+' '+(S.q?'poll':'joke')+(x.jokes===1?'':'s')+' · '+x.ratings+' ratings</small></div><div class="p">'+Math.round(x.pct)+'%<small>'+x.funny+' laughs</small></div></div>';
-    });
-    h+='<p class="help" style="margin-top:14px">Ranked by % funny. Needs 5+ ratings.</p>';
-  }
-  main.innerHTML=h+'</div>';
-}
-
-/* ---- Comedian ---- */
-function viewComedian(){
-  var mine=pool().filter(function(j){return j.uid===S.me});
-  var h='<div class="wrap"><textarea id="jt" maxlength="400" aria-label="Joke">'+esc(S.draft)+'</textarea><div class="cur" id="cur"></div><div class="wlmid" id="wlmid">'+waitlistHtml()+'</div></div><button class="go" id="go">Post</button><div class="err" id="err"></div><h2>History</h2>';
-  if(!mine.length)h+='<div class="none">No jokes yet</div>';
-  mine.forEach(function(j){
-    var s=stats(j.id),f=s.t?Math.round(s.f/s.t*100):0,n=s.t?100-f:0;
-    h+='<div class="row"><div class="t">'+esc(j.text)+'</div>'+
-      '<div class="pct"><span>'+(s.t?f+'%':'—')+'</span><span>'+(s.t?n+'%':'')+'</span></div>'+
-      '<div class="bar"><i style="width:'+f+'%"></i></div>'+
-      '<div class="meta"><span>'+s.f+' funny</span><span>'+s.n+' not</span></div>'+
-      '<div class="dl"><button class="del" data-id="'+esc(j.id)+'">Delete</button></div></div>';
-  });
-  if(S.remote&&S.authed)h+='<div class="acct">'+(S.guest?'Guest account':'Signed in as <b>@'+esc(S.username||"")+'</b>')+' · <button id="so">Sign out</button></div>';
-  main.innerHTML=h;
-  var so=$("#so");if(so)so.onclick=signOut;
-  bindWaitlist();
-  main.querySelectorAll(".del").forEach(function(b){b.onclick=async function(){
-    if(!confirm(S.q?"Delete this poll?":"Delete this joke?"))return;
-    try{await delJoke(b.dataset.id)}catch(e){alert("Couldn’t delete that joke.")}
-    render();
-  }});
-  var jt=$("#jt"),cur=$("#cur");
-  function sync(){cur.classList.toggle("hide",jt.value.length>0);jt.classList.toggle("e",!jt.value.length);var wm=$("#wlmid");if(wm)wm.style.display=jt.value.length?"none":""}
-  jt.oninput=function(){S.draft=jt.value;sync();$("#err").textContent=""};sync();jt.focus();
-  $("#go").onclick=async function(){
-    var t=jt.value.trim();if(t.length<3){jt.focus();return}
-    var bad=null;try{bad=check(t)}catch(x){}
-    if(bad){$("#err").textContent=bad;return}
-    var b=$("#go");b.disabled=true;$("#err").textContent="";
-    try{await addJoke(t);S.draft="";render()}catch(e){b.disabled=false;$("#err").textContent="Couldn’t post ("+((e&&e.message)||"error")+"). Try again."}
-  };
-}
-
-/* ---- Rater ---- */
-function viewRater(){
-  var mv=myVotes();
-  var deck=pool().filter(function(j){return mv[j.id]===undefined&&(S.test||j.uid!==S.me)});
-  var rk=S.rk||(S.rk={});
-  deck.forEach(function(j){if(rk[j.id]===undefined)rk[j.id]=Math.random()});
-  deck.sort(function(a,b){return (a.id===S.cur?-1:b.id===S.cur?1:0)||rk[a.id]-rk[b.id]});
-  if(deck.length)S.cur=deck[0].id;
-  var quick='';$("#foot").innerHTML='<button class="quick" id="qb">+ '+(S.q?"Poll":"Joke")+'</button><button class="quick" id="tb" style="border-style:dashed;font-size:12px">Test: '+(S.test?'on':'off')+'</button>';$("#qb").onclick=openSheet;
-  if(!S.loaded){main.innerHTML='<div class="empty">⏳</div>';return}
-  if(!deck.length){main.innerHTML='<div class="empty">'+waitlistHtml()+'</div>';bindWaitlist();return}
-  var top=deck[0],next=deck[1];
-  main.innerHTML='<p class="help" style="margin:0 0 12px">Swipe right if it made you laugh. Left if it didn’t.</p><div class="deck">'+(next?'<div class="card back"><div class="txt">'+esc(next.text)+'</div></div>':"")+
-    '<div class="card" id="card"><span class="stamp l">NOPE</span><span class="stamp r">LOL</span><div class="txt">'+esc(top.text)+'</div></div></div>'+
-    '<div class="btns"><button class="no" id="bNo" aria-label="Not funny">😐</button><button class="yes" id="bYes" aria-label="Funny">😂</button></div>'+quick;
-  $("#qb").onclick=openSheet;
-  var card=$("#card"),sl=card.querySelector(".l"),sr=card.querySelector(".r"),sx=0,dx=0,drag=false;
-  function setX(x){card.style.transform="translateX("+x+"px) rotate("+(x/18)+"deg)";sr.style.opacity=Math.max(0,Math.min(1,x/90));sl.style.opacity=Math.max(0,Math.min(1,-x/90))}
-  function fling(d){
-    busy=true;card.style.transition="transform .3s ease,opacity .3s";
-    card.style.transform="translateX("+(d*520)+"px) rotate("+(d*30)+"deg)";card.style.opacity="0";
-    castVote(top.id,d>0?1:0);
-    setTimeout(function(){busy=false;render()},280);
-  }
-  card.addEventListener("pointerdown",function(e){drag=true;sx=e.clientX;card.setPointerCapture(e.pointerId);card.style.transition="none"});
-  card.addEventListener("pointermove",function(e){if(!drag)return;dx=e.clientX-sx;setX(dx)});
-  function end(){if(!drag)return;drag=false;if(dx>100)fling(1);else if(dx<-100)fling(-1);else{card.style.transition="transform .2s";setX(0)}dx=0}
-  card.addEventListener("pointerup",end);card.addEventListener("pointercancel",end);
-  $("#bYes").onclick=function(){if(!busy){sr.style.opacity=1;fling(1)}};
-  $("#bNo").onclick=function(){if(!busy){sl.style.opacity=1;fling(-1)}};
-}
-
-/* ---- quick submit ---- */
-var sheet=$("#sheet");
-function openSheet(){sheet.classList.add("open");$("#qt").focus()}
-function closeSheet(){sheet.classList.remove("open");$("#qt").blur()}
-sheet.addEventListener("click",function(e){if(e.target===sheet)closeSheet()});
-$("#qt").addEventListener("input",function(){$("#qerr").textContent=""});
-$("#qg").onclick=async function(){
-  var t=$("#qt").value.trim();if(t.length<3)return;
-  var bad=check(t);if(bad){$("#qerr").textContent=bad;return}
-  var b=$("#qg");b.disabled=true;
-  try{await addJoke(t);$("#qt").value="";closeSheet()}catch(e){$("#qerr").textContent="Couldn’t post ("+((e&&e.message)||"error")+")"}
-  b.disabled=false;
-};
-
-/* ---- waitlist ---- */
-function waitlistHtml(){
-  if(!FEATURES.waitlist||(S.remote&&!S.authed))return "";
-  var joined=S.wlJoined||ls("jr_wl_"+S.me)==="1";
-  if(joined)return '<div class="wlok">You’re on the waitlist.</div>';
-  return '<button class="wlbtn" id="wlb">Join the Waitlist for the Full Version</button>';
-}
-function bindWaitlist(){var b=$("#wlb");if(b)b.onclick=openWaitlist}
-var wsheet=$("#wsheet");
-function openWaitlist(){
-  $("#wlerr").textContent="";wsheet.classList.add("open");$("#wem").focus();
-}
-function closeWaitlist(){wsheet.classList.remove("open");$("#wem").blur()}
-wsheet.addEventListener("click",function(e){if(e.target===wsheet)closeWaitlist()});
-$("#wlgo").onclick=async function(){
-  var em=$("#wem").value.trim().toLowerCase();
-  if(em&&!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(em)){$("#wlerr").textContent="That email doesn’t look right.";return}
-  var b=$("#wlgo");b.disabled=true;
-  try{
-    if(S.remote){
-      try{await api("POST","waitlist",JSON.stringify({uid:S.me,email:em||null}),{Prefer:"return=minimal"})}
-      catch(e){if(String(e&&e.message).indexOf("409")<0)throw e}
-    }
-    S.wlJoined=true;ls("jr_wl_"+S.me,"1");closeWaitlist();render();
-  }catch(e){$("#wlerr").textContent="Couldn’t sign up ("+((e&&e.message)||"error")+")"}
-  b.disabled=false;
-};
-
-/* ---- Joke Rater / Question Rater mode ---- */
-S.q=ls("jr_theme")==="question";
-function applyMode(){
-  document.documentElement.setAttribute("data-mode",S.q?"question":"joke");
-  $("#ttl").textContent=S.q?"Poll Mode":"Joke Rater";
-  $("#modeBtn").textContent=S.q?"Joke Mode":"Poll Mode";
-  $("#nC").textContent=S.q?"Asker":"Comedian";
-  $("#nR").textContent=S.q?"Replier":"Rater";
-  $("#nL").textContent=S.q?"Top Askers":"Leaderboard";
-  document.title=S.q?"Poll Mode":"Joke Rater";
-  document.querySelector("nav").classList.toggle("q",!!S.q);
-}
-$("#modeBtn").onclick=function(){S.q=!S.q;ls("jr_theme",S.q?"question":"joke");applyMode();S.lbAt=0;S.lb=null;S.lbErr=null;render()};
-
-/* ---- nav ---- */
-function render(){
-  if(S.remote&&!S.authed){document.body.classList.add("authing");viewAuth();return}
-  document.body.classList.remove("authing");
-  var lbOn=leaderboardOn();
-  $("#nL").style.display=lbOn?"":"none";
-  document.querySelector("nav").classList.toggle("three",lbOn);
-  if(!lbOn&&S.mode==="leaders")S.mode="rater";
-  $("#nC").classList.toggle("on",S.mode==="comedian");
-  $("#nR").classList.toggle("on",S.mode==="rater");
-  $("#nL").classList.toggle("on",S.mode==="leaders");
-  if(S.mode==="comedian"){$("#foot").innerHTML="";viewComedian()}
-  else if(S.mode==="leaders")viewLeaders();
-  else viewRater();
-}
-$("#nC").onclick=function(){S.mode="comedian";render()};
-$("#nR").onclick=function(){S.mode="rater";render()};
-$("#nL").onclick=function(){S.mode="leaders";S.lbAt=0;render()};
-$("#foot").addEventListener("click",function(e){if(e.target.id==="tb"){S.test=!S.test;render()}});
-applyMode();render();init();
-})();
-</script>
+<p class="p1">&lt;!DOCTYPE html&gt;</p>
+<p class="p1">&lt;html lang="en"&gt;</p>
+<p class="p1">&lt;head&gt;</p>
+<p class="p1">&lt;meta charset="utf-8"&gt;</p>
+<p class="p1">&lt;meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"&gt;</p>
+<p class="p1">&lt;title&gt;Joke Mode&lt;/title&gt;</p>
+<p class="p1">&lt;!--</p>
+<p class="p1">ONE-TIME SETUP FOR SHARED JOKES (Supabase, free tier). Run this in the Supabase SQL editor,</p>
+<p class="p1">then paste the Project URL and the publishable key (or legacy anon key) into CFG near the top of the script.</p>
+<p class="p2"><br></p>
+<p class="p1">create table jokes (id uuid primary key default gen_random_uuid(), text text not null check (char_length(text) between 3 and 400), uid text not null, created_at timestamptz default now());</p>
+<p class="p1">create table votes (uid text not null, joke_id uuid not null references jokes(id) on delete cascade, v int not null check (v in (0,1)), primary key (uid, joke_id));</p>
+<p class="p1">alter table jokes enable row level security;</p>
+<p class="p1">alter table votes enable row level security;</p>
+<p class="p1">create policy "read jokes" on jokes for select using (true);</p>
+<p class="p1">create policy "post jokes" on jokes for insert with check (true);</p>
+<p class="p1">create policy "read votes" on votes for select using (true);</p>
+<p class="p1">create policy "cast votes" on votes for insert with check (true);</p>
+<p class="p1">create policy "change votes" on votes for update using (true) with check (true);</p>
+<p class="p1">create policy "delete own jokes" on jokes for delete using (uid = (current_setting('request.headers', true)::json-&gt;&gt;'x-uid'));</p>
+<p class="p1">grant delete on jokes to anon;</p>
+<p class="p1">--&gt;</p>
+<p class="p2"><br></p>
+<p class="p1">&lt;style&gt;</p>
+<p class="p1">:root{--navline:#2f9bff;--err:#e5321b;--track:#b98b78;--navon:rgba(90,10,0,.55);--overlay:rgba(40,8,0,.55);--bg:#fff4ea;--surface:#fff;--ink:#3a1208;--muted:#8a5a48;--orange:#ff8a1f;--red:#e5321b;--grad:linear-gradient(135deg,#ff9a2e,#e5321b);--line:#f6d9c4;--shadow:0 10px 26px rgba(229,50,27,.18);</p>
+<p class="p1">box-sizing:border-box;padding-top:env(safe-area-inset-top,0px)}</p>
+<p class="p1">@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#1d0b06;--surface:#2c120a;--ink:#ffeede;--muted:#d09a80;--line:#4a2316;--shadow:0 10px 26px rgba(0,0,0,.5)}}</p>
+<p class="p1">:root[data-theme="dark"]{--bg:#1d0b06;--surface:#2c120a;--ink:#ffeede;--muted:#d09a80;--line:#4a2316;--shadow:0 10px 26px rgba(0,0,0,.5)}</p>
+<p class="p1">/* Question Rater mode: blue and green */</p>
+<p class="p1">:root[data-mode="question"]{--navline:#ff8a1f;--bg:#eef7fc;--surface:#fff;--ink:#0d2438;--muted:#56788f;--orange:#1fa0e8;--red:#0a6fd0;--grad:linear-gradient(135deg,#1e90ff,#12b886);--line:#cfe6f5;--shadow:0 10px 26px rgba(14,100,170,.18);--err:#d93025;--track:#8fb4c8;--navon:rgba(5,40,80,.55);--overlay:rgba(5,25,45,.55)}</p>
+<p class="p1">@media (prefers-color-scheme:dark){:root[data-mode="question"]:not([data-theme="light"]){--bg:#061a26;--surface:#0d2a3b;--ink:#e6f4ff;--muted:#8fb9d3;--line:#1b4560;--shadow:0 10px 26px rgba(0,0,0,.5);--red:#4db2ff;--err:#ff6b5e;--track:#4a7690}}</p>
+<p class="p1">:root[data-mode="question"][data-theme="dark"]{--bg:#061a26;--surface:#0d2a3b;--ink:#e6f4ff;--muted:#8fb9d3;--line:#1b4560;--shadow:0 10px 26px rgba(0,0,0,.5);--red:#4db2ff;--err:#ff6b5e;--track:#4a7690}</p>
+<p class="p1">*{box-sizing:border-box}</p>
+<p class="p1">html,body{height:100%}</p>
+<p class="p1">body{margin:0;background:var(--bg);color:var(--ink);font-family:"Trebuchet MS","Segoe UI",system-ui,sans-serif;overflow:hidden}</p>
+<p class="p1">#app{height:100%;display:flex;flex-direction:column}</p>
+<p class="p1">header{position:relative;background:var(--grad);color:#fff;text-align:center;height:44px;line-height:44px;flex:none;font-weight:900;font-size:18px;letter-spacing:.5px}</p>
+<p class="p1">main{flex:1;overflow-y:auto;max-width:520px;width:100%;margin:0 auto;padding:16px 14px 20px}</p>
+<p class="p1">/* bottom nav: 14px tall */</p>
+<p class="p1">nav{display:flex;height:44px;flex:none;background:var(--grad);box-sizing:content-box;padding-bottom:env(safe-area-inset-bottom,0px)}</p>
+<p class="p1">nav button{flex:1;height:44px;border:0;margin:0;padding:0;background:transparent;color:#fff;font:800 14px/44px "Trebuchet MS","Segoe UI",system-ui,sans-serif;letter-spacing:.8px;text-transform:uppercase;cursor:pointer;opacity:.85}</p>
+<p class="p1">@media (max-width:360px){header{text-align:left;padding-left:14px}}</p>
+<p class="p1">nav button{position:relative}</p>
+<p class="p1">nav button:not(:last-child)::after{content:"";position:absolute;right:-1px;top:0;bottom:0;width:3px;background:var(--navline);pointer-events:none;z-index:1}</p>
+<p class="p1">nav.three button{font-size:12px;letter-spacing:.3px;min-width:0;display:flex;align-items:center;justify-content:center;text-align:center;white-space:normal;line-height:14px;padding:0 4px}</p>
+<p class="p1">nav.three.q button{font-size:11px;letter-spacing:0}</p>
+<p class="p1">:root[data-mode="joke"] #modeBtn{background:#1e88e5}</p>
+<p class="p1">:root[data-mode="question"] #modeBtn{background:#f57c00}</p>
+<p class="p1">header button{position:absolute;right:8px;top:9px;height:26px;line-height:26px;padding:0 10px;border:0;border-radius:0;background:rgba(255,255,255,.24);color:#fff;font:800 11px/26px "Trebuchet MS","Segoe UI",system-ui,sans-serif;letter-spacing:0;cursor:pointer}</p>
+<p class="p1">nav button.on{background:var(--navon);box-shadow:inset 0 2px 4px rgba(0,0,0,.55);opacity:1;transform:translateY(1px)}</p>
+<p class="p1">/* comedian */</p>
+<p class="p1">textarea{width:100%;min-height:42vh;border:2px solid var(--line);background:var(--surface);color:var(--ink);border-radius:18px;padding:16px;font:600 20px/1.35 "Trebuchet MS","Segoe UI",system-ui,sans-serif;resize:none;outline:none}</p>
+<p class="p1">textarea:focus{border-color:var(--orange)}</p>
+<p class="p1">.wrap{position:relative}</p>
+<p class="p1">#jt{border:0;background:transparent;text-align:center;font-size:24px;padding:calc(21vh - 14px) 8px 16px;caret-color:var(--red);min-height:42vh}</p>
+<p class="p1">#jt.e{caret-color:transparent}</p>
+<p class="p1">.cur{position:absolute;left:50%;top:calc(21vh - 14px);width:3px;height:32px;margin-left:-1px;background:var(--red);border-radius:2px;animation:bl 1s steps(1) infinite;pointer-events:none}</p>
+<p class="p1">.cur.hide{display:none}</p>
+<p class="p1">@keyframes bl{50%{opacity:0}}</p>
+<p class="p1">.go{display:block;width:100%;margin-top:10px;background:var(--grad);color:#fff;border:0;padding:14px;border-radius:999px;font:800 16px "Trebuchet MS","Segoe UI",system-ui,sans-serif;cursor:pointer;box-shadow:var(--shadow)}</p>
+<p class="p1">.go:disabled{opacity:.5}</p>
+<p class="p1">h2{font-size:14px;letter-spacing:1px;text-transform:uppercase;color:var(--muted);margin:24px 0 10px}</p>
+<p class="p1">.row{background:var(--surface);border:2px solid var(--line);border-radius:16px;padding:14px;margin-bottom:10px}</p>
+<p class="p1">.row .t{white-space:pre-wrap;font-weight:600;line-height:1.35;font-size:15px}</p>
+<p class="p1">.bar{height:22px;border-radius:99px;background:var(--track);overflow:hidden;margin:8px 0 8px}</p>
+<p class="p1">.pct{display:flex;justify-content:space-between;font-size:32px;font-weight:900;line-height:1;margin-top:14px}</p>
+<p class="p1">.pct span:first-child{color:var(--red)}</p>
+<p class="p1">.pct span:last-child{color:var(--muted)}</p>
+<p class="p1">.bar i{display:block;height:100%;background:var(--grad)}</p>
+<p class="p1">.meta{display:flex;justify-content:space-between;font-size:13px;font-weight:700;color:var(--muted)}</p>
+<p class="p1">.none{text-align:center;color:var(--muted);padding:20px}</p>
+<p class="p1">.err{color:var(--err);font-weight:700;font-size:13px;text-align:center;margin-top:8px}</p>
+<p class="p1">.err:empty{display:none}</p>
+<p class="p1">body.authing nav,body.authing #foot{display:none}</p>
+<p class="p1">.auth{max-width:360px;margin:7vh auto 0;text-align:center}</p>
+<p class="p1">.auth input{width:100%;padding:14px;border:2px solid var(--line);border-radius:14px;background:var(--surface);color:var(--ink);font-size:17px;font-weight:600;margin:0 0 10px;font-family:inherit;text-align:center}</p>
+<p class="p1">.auth input:focus{border-color:var(--orange);outline:none}</p>
+<p class="p1">.auth .seg{display:flex;margin-bottom:18px}</p>
+<p class="p1">.auth .seg button{flex:1;border:2px solid var(--line);background:var(--surface);color:var(--muted);padding:10px 6px;font:800 14px "Trebuchet MS","Segoe UI",system-ui,sans-serif;cursor:pointer}</p>
+<p class="p1">.auth .seg button:first-child{border-radius:999px 0 0 999px}</p>
+<p class="p1">.auth .seg button:last-child{border-radius:0 999px 999px 0}</p>
+<p class="p1">.auth .seg button.on{background:var(--grad);color:#fff;border-color:transparent}</p>
+<p class="p1">.auth .help{margin:-4px 0 12px}</p>
+<p class="p1">.alinks{display:flex;justify-content:space-between;margin-top:12px}</p>
+<p class="p1">.alinks button,.acct button{background:none;border:0;color:var(--red);font:800 13px "Trebuchet MS","Segoe UI",system-ui,sans-serif;text-decoration:underline;cursor:pointer;padding:4px}</p>
+<p class="p1">.acct{text-align:center;color:var(--muted);font-size:13px;margin-top:22px}</p>
+<p class="p1">.wlmid{position:absolute;left:0;right:0;top:calc(21vh + 46px);text-align:center;pointer-events:none}</p>
+<p class="p1">.wlmid .wlbtn{pointer-events:auto}</p>
+<p class="p1">.wlbtn{background:none;border:0;color:var(--red);border-radius:14px;padding:8px 16px;font:800 13px "Trebuchet MS","Segoe UI",system-ui,sans-serif;cursor:pointer}</p>
+<p class="p1">.wlok{color:var(--muted);font-size:12px;font-weight:700;padding:6px 0 2px}</p>
+<p class="p1">.wlt{font-weight:900;font-size:20px;text-align:center;margin-bottom:4px}</p>
+<p class="p1">.sheet input{width:100%;padding:14px;border:2px solid var(--line);border-radius:14px;background:var(--surface);color:var(--ink);font-size:17px;font-weight:600;margin:0 0 8px;font-family:inherit;text-align:center}</p>
+<p class="p1">.sheet input:focus{border-color:var(--orange);outline:none}</p>
+<p class="p1">.lb h2{margin:0 0 12px}</p>
+<p class="p1">.lb .r{display:flex;align-items:center;gap:12px;background:var(--surface);border:2px solid var(--line);border-radius:16px;padding:12px 14px;margin-bottom:10px}</p>
+<p class="p1">.lb .r.me{border-color:var(--orange);box-shadow:var(--shadow)}</p>
+<p class="p1">.lb .n{flex:none;width:34px;height:34px;border-radius:50%;background:var(--grad);color:#fff;font-weight:900;display:flex;align-items:center;justify-content:center;font-size:16px}</p>
+<p class="p1">.lb .u{flex:1;min-width:0;font-weight:800;font-size:16px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}</p>
+<p class="p1">.lb .u small{display:block;font-weight:700;font-size:12px;color:var(--muted)}</p>
+<p class="p1">.lb .p{text-align:right;font-weight:900;font-size:24px;color:var(--red);line-height:1}</p>
+<p class="p1">.lb .p small{display:block;font-weight:700;font-size:12px;color:var(--muted);margin-top:3px}</p>
+<p class="p1">.help{text-align:center;color:var(--muted);font-weight:700;font-size:13px;margin:8px 0 0}</p>
+<p class="p1">.dl{text-align:right;margin-top:4px}</p>
+<p class="p1">.del{background:none;border:0;padding:4px 0;color:var(--muted);font:700 12px "Trebuchet MS","Segoe UI",system-ui,sans-serif;text-decoration:underline;cursor:pointer}</p>
+<p class="p1">/* rater */</p>
+<p class="p1">.deck{position:relative;height:min(52vh,380px);margin:4px 0 18px;touch-action:pan-y}</p>
+<p class="p1">.card{position:absolute;inset:0;background:var(--surface);border-radius:24px;box-shadow:var(--shadow);border:2px solid var(--line);padding:24px 20px;display:flex;align-items:center;justify-content:center;text-align:center;user-select:none;cursor:grab;will-change:transform}</p>
+<p class="p1">.card.back{transform:scale(.94) translateY(14px);opacity:.6;cursor:default}</p>
+<p class="p1">.card .txt{font-size:22px;line-height:1.35;font-weight:700;white-space:pre-wrap;overflow:auto;max-height:100%}</p>
+<p class="p1">.stamp{position:absolute;top:20px;font-size:28px;font-weight:900;border:4px solid;border-radius:12px;padding:2px 12px;opacity:0}</p>
+<p class="p1">.stamp.l{left:16px;color:var(--muted);border-color:var(--muted);transform:rotate(-14deg)}</p>
+<p class="p1">.stamp.r{right:16px;color:var(--red);border-color:var(--red);transform:rotate(14deg)}</p>
+<p class="p1">.btns{display:flex;justify-content:center;gap:34px}</p>
+<p class="p1">.btns button{width:72px;height:72px;border-radius:50%;border:0;font-size:32px;cursor:pointer;box-shadow:var(--shadow);background:var(--surface)}</p>
+<p class="p1">.btns .no{border:3px solid var(--track)}</p>
+<p class="p1">.btns .yes{background:var(--grad)}</p>
+<p class="p1">.quick{display:block;margin:22px auto 0;background:none;border:2px solid var(--orange);color:var(--red);padding:10px 22px;border-radius:999px;font:800 14px "Trebuchet MS","Segoe UI",system-ui,sans-serif;cursor:pointer}</p>
+<p class="p1">.empty{text-align:center;padding:60px 10px;color:var(--muted);font-size:48px}</p>
+<p class="p1">.empty p{font-size:15px;margin:8px 0 0}</p>
+<p class="p1">/* quick sheet */</p>
+<p class="p1">#foot{flex:none;text-align:center;padding:8px 0 10px;position:relative}</p>
+<p class="p1">#foot .quick{display:inline-block;margin:0 5px}</p>
+<p class="p1">#foot #tb{position:absolute;right:10px;top:50%;transform:translateY(-50%);margin:0;padding:6px 10px}</p>
+<p class="p1">.sheet{position:fixed;inset:0;background:var(--overlay);display:none;align-items:flex-end;justify-content:center;z-index:5}</p>
+<p class="p1">.sheet.open{display:flex}</p>
+<p class="p1">.sheet .in{background:var(--bg);width:100%;max-width:520px;border-radius:24px 24px 0 0;padding:16px 14px calc(18px + env(safe-area-inset-bottom,0px))}</p>
+<p class="p1">.sheet textarea{min-height:120px;font-size:18px}</p>
+<p class="p1">.note{background:var(--surface);border:2px dashed var(--orange);border-radius:12px;padding:8px 10px;font-size:12px;color:var(--muted);margin-bottom:10px}</p>
+<p class="p1">&lt;/style&gt;</p>
+<p class="p1">&lt;/head&gt;</p>
+<p class="p1">&lt;body&gt;</p>
+<p class="p1">&lt;div id="app"&gt;</p>
+<p class="p1"><span class="Apple-converted-space">  </span>&lt;header&gt;&lt;span id="ttl"&gt;Joke Mode&lt;/span&gt;&lt;button id="modeBtn" type="button"&gt;Poll Mode&lt;/button&gt;&lt;/header&gt;</p>
+<p class="p1"><span class="Apple-converted-space">  </span>&lt;main id="main"&gt;&lt;/main&gt;</p>
+<p class="p1"><span class="Apple-converted-space">  </span>&lt;div id="foot"&gt;&lt;/div&gt;</p>
+<p class="p1"><span class="Apple-converted-space">  </span>&lt;nav&gt;&lt;button id="nL" style="display:none"&gt;Leaderboard&lt;/button&gt;&lt;button id="nC"&gt;Comedian&lt;/button&gt;&lt;button id="nR"&gt;Rater&lt;/button&gt;&lt;/nav&gt;</p>
+<p class="p1">&lt;/div&gt;</p>
+<p class="p1">&lt;div class="sheet" id="wsheet"&gt;&lt;div class="in"&gt;</p>
+<p class="p1"><span class="Apple-converted-space">  </span>&lt;div class="wlt"&gt;Join the Waitlist for the Full Version&lt;/div&gt;</p>
+<p class="p1"><span class="Apple-converted-space">  </span>&lt;input id="wem" type="email" placeholder="Email (optional)" autocomplete="email" autocapitalize="none" autocorrect="off" spellcheck="false"&gt;</p>
+<p class="p1"><span class="Apple-converted-space">  </span>&lt;div class="help" style="margin:0 0 8px"&gt;Add an email if you want to hear when it’s live.&lt;/div&gt;</p>
+<p class="p1"><span class="Apple-converted-space">  </span>&lt;div class="err" id="wlerr"&gt;&lt;/div&gt;</p>
+<p class="p1"><span class="Apple-converted-space">  </span>&lt;button class="go" id="wlgo"&gt;Join the Waitlist&lt;/button&gt;</p>
+<p class="p1">&lt;/div&gt;&lt;/div&gt;</p>
+<p class="p1">&lt;div class="sheet" id="sheet"&gt;&lt;div class="in"&gt;</p>
+<p class="p1"><span class="Apple-converted-space">  </span>&lt;textarea id="qt" maxlength="400" placeholder="Your joke…"&gt;&lt;/textarea&gt;</p>
+<p class="p1"><span class="Apple-converted-space">  </span>&lt;div class="err" id="qerr"&gt;&lt;/div&gt;</p>
+<p class="p1"><span class="Apple-converted-space">  </span>&lt;button class="go" id="qg"&gt;Post&lt;/button&gt;</p>
+<p class="p1">&lt;/div&gt;&lt;/div&gt;</p>
+<p class="p2"><br></p>
+<p class="p1">&lt;script&gt;</p>
+<p class="p1">(function(){</p>
+<p class="p1">"use strict";</p>
+<p class="p1">var S={mode:"rater",jokes:[],votes:{},me:"local",db:null,local:false,loaded:false,draft:""};</p>
+<p class="p1">var main=document.getElementById("main"),busy=false;</p>
+<p class="p1">function $(s){return document.querySelector(s)}</p>
+<p class="p1">function esc(t){var d=document.createElement("div");d.textContent=t;return d.innerHTML}</p>
+<p class="p1">function myVotes(){return S.votes[S.me]||{}}</p>
+<p class="p1">function stats(id){var f=0,n=0;for(var u in S.votes){var v=S.votes[u][id];if(v===1)f++;else if(v===0)n++}return{f:f,n:n,t:f+n}}</p>
+<p class="p2"><br></p>
+<p class="p1">var CFG={URL:"https://clvlhckmdyshdovouxus.supabase.co",KEY:"sb_publishable_kwGKSuyy4xOn-tMDsx0m0A_FNslTmAK"}; /* paste your Supabase Project URL and anon key here to share jokes between everyone */</p>
+<p class="p1">/* Leaderboard tab. false = hidden from everyone. Set to true when you are ready to release it.</p>
+<p class="p1"><span class="Apple-converted-space">   </span>To preview it only in your own browser while it is hidden, open the site with ?leaderboard=1</p>
+<p class="p1"><span class="Apple-converted-space">   </span>(and ?leaderboard=0 to turn the preview off). */</p>
+<p class="p1">var FEATURES={leaderboard:true,waitlist:true}; /* waitlist:false hides the waitlist button */</p>
+<p class="p1">(function(){try{var q=new URLSearchParams(location.search).get("leaderboard");if(q==="1")localStorage.setItem("jr_lb","1");if(q==="0")localStorage.removeItem("jr_lb")}catch(e){}})();</p>
+<p class="p1">function leaderboardOn(){return !!FEATURES.leaderboard||ls("jr_lb")==="1"}</p>
+<p class="p1">function ls(k,v){try{if(v===undefined)return localStorage.getItem(k);localStorage.setItem(k,v)}catch(e){return null}}</p>
+<p class="p1">function newId(){return (window.crypto&amp;&amp;crypto.randomUUID)?crypto.randomUUID():"u"+Math.random().toString(36).slice(2)+Date.now().toString(36)}</p>
+<p class="p1">var AUTH={tok:null,rt:null,exp:0,uid:null};</p>
+<p class="p1">S.authed=false;S.username="";S.poll=null;</p>
+<p class="p1">function jwtGuest(tok){try{return JSON.parse(atob(String(tok).split(".")[1].replace(/-/g,"+").replace(/_/g,"/"))).is_anonymous===true}catch(e){return false}}</p>
+<p class="p1">function saveSess(r){</p>
+<p class="p1"><span class="Apple-converted-space">  </span>AUTH.tok=r.access_token;AUTH.rt=r.refresh_token;AUTH.exp=Date.now()+(r.expires_in||3600)*1000;S.guest=jwtGuest(AUTH.tok);</p>
+<p class="p1"><span class="Apple-converted-space">  </span>if(r.user&amp;&amp;r.user.id)AUTH.uid=r.user.id;</p>
+<p class="p1"><span class="Apple-converted-space">  </span>ls("jr_sess",JSON.stringify({tok:AUTH.tok,rt:AUTH.rt,exp:AUTH.exp,uid:AUTH.uid}));</p>
+<p class="p1">}</p>
+<p class="p1">async function authCall(path,body,token){</p>
+<p class="p1"><span class="Apple-converted-space">  </span>var h={apikey:CFG.KEY,"Content-Type":"application/json"};</p>
+<p class="p1"><span class="Apple-converted-space">  </span>if(token)h.Authorization="Bearer "+token;</p>
+<p class="p1"><span class="Apple-converted-space">  </span>var r=await fetch(CFG.URL.replace(/\/$/,"")+"/auth/v1/"+path,{method:"POST",headers:h,body:JSON.stringify(body||{})});</p>
+<p class="p1"><span class="Apple-converted-space">  </span>var t="",j=null;try{t=await r.text();j=t?JSON.parse(t):null}catch(x){}</p>
+<p class="p1"><span class="Apple-converted-space">  </span>if(!r.ok){var e=new Error((j&amp;&amp;(j.msg||j.message||j.error_description))||("auth "+r.status));e.status=r.status;e.code=j&amp;&amp;(j.error_code||j.code);throw e}</p>
+<p class="p1"><span class="Apple-converted-space">  </span>return j;</p>
+<p class="p1">}</p>
+<p class="p1">function signOutLocal(){</p>
+<p class="p1"><span class="Apple-converted-space">  </span>AUTH.tok=null;AUTH.rt=null;AUTH.exp=0;AUTH.uid=null;ls("jr_sess",null);</p>
+<p class="p1"><span class="Apple-converted-space">  </span>clearInterval(S.poll);S.guest=false;S.wlJoined=false;S.lb=null;S.lbErr=null;S.authed=false;S.username="";S.jokes=[];S.votes={};S.loaded=false;S.me="local";</p>
+<p class="p1"><span class="Apple-converted-space">  </span>A.step="user";A.err="";render();</p>
+<p class="p1">}</p>
+<p class="p1">var refreshing=null;</p>
+<p class="p1">function ensureFresh(){</p>
+<p class="p1"><span class="Apple-converted-space">  </span>if(!AUTH.tok||AUTH.exp-Date.now()&gt;60000)return Promise.resolve();</p>
+<p class="p1"><span class="Apple-converted-space">  </span>if(!refreshing)refreshing=authCall("token?grant_type=refresh_token",{refresh_token:AUTH.rt})</p>
+<p class="p1"><span class="Apple-converted-space">    </span>.then(function(r){saveSess(r)})</p>
+<p class="p1"><span class="Apple-converted-space">    </span>.catch(function(e){if(e&amp;&amp;(e.status===400||e.status===401||e.status===403))signOutLocal()})</p>
+<p class="p1"><span class="Apple-converted-space">    </span>.then(function(){refreshing=null});</p>
+<p class="p1"><span class="Apple-converted-space">  </span>return refreshing;</p>
+<p class="p1">}</p>
+<p class="p1">async function api(method,path,body,extra){</p>
+<p class="p1"><span class="Apple-converted-space">  </span>await ensureFresh();</p>
+<p class="p1"><span class="Apple-converted-space">  </span>var h={apikey:CFG.KEY,"Content-Type":"application/json"};</p>
+<p class="p1"><span class="Apple-converted-space">  </span>var tok=AUTH.tok||(CFG.KEY.indexOf("eyJ")===0?CFG.KEY:null); /* legacy JWT keys work as a bearer too */</p>
+<p class="p1"><span class="Apple-converted-space">  </span>if(tok)h.Authorization="Bearer "+tok;</p>
+<p class="p1"><span class="Apple-converted-space">  </span>if(extra)for(var k in extra)h[k]=extra[k];</p>
+<p class="p1"><span class="Apple-converted-space">  </span>var r=await fetch(CFG.URL.replace(/\/$/,"")+"/rest/v1/"+path,{method:method,headers:h,body:body});</p>
+<p class="p1"><span class="Apple-converted-space">  </span>if(!r.ok){var tx="";try{tx=await r.text()}catch(x){}throw new Error("api "+r.status+(tx?" "+tx.slice(0,140):""))}</p>
+<p class="p1"><span class="Apple-converted-space">  </span>var t=await r.text();return t?JSON.parse(t):null;</p>
+<p class="p1">}</p>
+<p class="p1">/* Joke Rater and Question Rater keep separate posts: every post is a "joke" or a "question". */</p>
+<p class="p1">function kindNow(){return S.q?"question":"joke"}</p>
+<p class="p1">function pool(){var k=kindNow();return S.jokes.filter(function(j){return (j.kind||"joke")===k})}</p>
+<p class="p1">async function pull(){</p>
+<p class="p1"><span class="Apple-converted-space">  </span>try{</p>
+<p class="p1"><span class="Apple-converted-space">    </span>var jq=function(){return api("GET","jokes?select=id,text,uid,created_at"+(S.noKind?"":",kind")+"&amp;order=created_at.desc")};</p>
+<p class="p1"><span class="Apple-converted-space">    </span>var jr;</p>
+<p class="p1"><span class="Apple-converted-space">    </span>try{jr=await jq()}catch(e){if(!S.noKind&amp;&amp;/kind/i.test(String(e&amp;&amp;e.message))){S.noKind=true;jr=await jq()}else throw e} /* database not updated yet: everything counts as a joke */</p>
+<p class="p1"><span class="Apple-converted-space">    </span>var vr=await api("GET","votes?select=uid,joke_id,v");</p>
+<p class="p1"><span class="Apple-converted-space">    </span>S.jokes=jr.map(function(j){return{id:j.id,text:j.text,uid:j.uid,kind:j.kind||"joke",createdAt:Date.parse(j.created_at)}});</p>
+<p class="p1"><span class="Apple-converted-space">    </span>var v={};vr.forEach(function(x){(v[x.uid]=v[x.uid]||{})[x.joke_id]=x.v});</p>
+<p class="p1"><span class="Apple-converted-space">    </span>v[S.me]=Object.assign({},v[S.me]||{},myVotes());</p>
+<p class="p1"><span class="Apple-converted-space">    </span>S.votes=v;</p>
+<p class="p1"><span class="Apple-converted-space">  </span>}catch(e){}</p>
+<p class="p1"><span class="Apple-converted-space">  </span>S.loaded=true;if(!busy&amp;&amp;!typing())render();</p>
+<p class="p1">}</p>
+<p class="p1">function track(){</p>
+<p class="p1"><span class="Apple-converted-space">  </span>try{</p>
+<p class="p1"><span class="Apple-converted-space">    </span>var q=new URLSearchParams(location.search);</p>
+<p class="p1"><span class="Apple-converted-space">    </span>if(q.get("owner")==="1")ls("jr_owner","1");</p>
+<p class="p1"><span class="Apple-converted-space">    </span>if(q.get("owner")==="0")ls("jr_owner","0");</p>
+<p class="p1"><span class="Apple-converted-space">    </span>if(!S.remote||!S.authed||ls("jr_notrack")||ls("jr_owner")==="1")return;</p>
+<p class="p1"><span class="Apple-converted-space">    </span>var d=new Date().toLocaleDateString("en-CA",{timeZone:"America/New_York"}),key=d+"|"+S.me;</p>
+<p class="p1"><span class="Apple-converted-space">    </span>if(ls("jr_seen")===key)return;</p>
+<p class="p1"><span class="Apple-converted-space">    </span>api("POST","visits",JSON.stringify({uid:S.me}),{Prefer:"return=minimal"})</p>
+<p class="p1"><span class="Apple-converted-space">      </span>.then(function(){ls("jr_seen",key)})</p>
+<p class="p1"><span class="Apple-converted-space">      </span>.catch(function(e){if(String(e&amp;&amp;e.message).indexOf("409")&gt;-1)ls("jr_seen",key)});</p>
+<p class="p1"><span class="Apple-converted-space">  </span>}catch(e){}</p>
+<p class="p1">}</p>
+<p class="p1">async function afterSignIn(){</p>
+<p class="p1"><span class="Apple-converted-space">  </span>S.me=AUTH.uid;S.authed=true;S.jokes=[];S.votes={};S.loaded=false;</p>
+<p class="p1"><span class="Apple-converted-space">  </span>render();</p>
+<p class="p1"><span class="Apple-converted-space">  </span>try{var pr=await api("GET","profiles?select=username&amp;id=eq."+encodeURIComponent(AUTH.uid));if(pr&amp;&amp;pr[0]&amp;&amp;pr[0].username)S.username=pr[0].username}catch(e){}</p>
+<p class="p1"><span class="Apple-converted-space">  </span>try{var wr=await api("GET","waitlist?select=uid&amp;uid=eq."+encodeURIComponent(AUTH.uid));if(wr&amp;&amp;wr.length){S.wlJoined=true;ls("jr_wl_"+S.me,"1")}}catch(e){}</p>
+<p class="p1"><span class="Apple-converted-space">  </span>track();await pull();</p>
+<p class="p1"><span class="Apple-converted-space">  </span>clearInterval(S.poll);S.poll=setInterval(pull,8000);</p>
+<p class="p1"><span class="Apple-converted-space">  </span>if(S.mode==="comedian")render();</p>
+<p class="p1">}</p>
+<p class="p1">async function init(){</p>
+<p class="p1"><span class="Apple-converted-space">  </span>S.remote=!!(CFG.URL&amp;&amp;CFG.KEY);</p>
+<p class="p1"><span class="Apple-converted-space">  </span>if(!S.remote){</p>
+<p class="p1"><span class="Apple-converted-space">    </span>S.me=ls("jr_uid")||newId();ls("jr_uid",S.me);</p>
+<p class="p1"><span class="Apple-converted-space">    </span>try{S.jokes=JSON.parse(ls("jr_jokes")||"[]")}catch(e){S.jokes=[]}</p>
+<p class="p1"><span class="Apple-converted-space">    </span>try{S.votes[S.me]=JSON.parse(ls("jr_votes")||"{}")}catch(e){}</p>
+<p class="p1"><span class="Apple-converted-space">    </span>S.loaded=true;render();return;</p>
+<p class="p1"><span class="Apple-converted-space">  </span>}</p>
+<p class="p1"><span class="Apple-converted-space">  </span>var sv=null;try{sv=JSON.parse(ls("jr_sess")||"null")}catch(e){}</p>
+<p class="p1"><span class="Apple-converted-space">  </span>if(sv&amp;&amp;sv.tok&amp;&amp;sv.rt&amp;&amp;sv.uid){</p>
+<p class="p1"><span class="Apple-converted-space">    </span>AUTH.tok=sv.tok;AUTH.rt=sv.rt;AUTH.exp=sv.exp||0;AUTH.uid=sv.uid;S.me=sv.uid;S.authed=true;S.guest=jwtGuest(sv.tok);</p>
+<p class="p1"><span class="Apple-converted-space">    </span>await ensureFresh();</p>
+<p class="p1"><span class="Apple-converted-space">    </span>if(S.authed)await afterSignIn();</p>
+<p class="p1"><span class="Apple-converted-space">  </span>}else render();</p>
+<p class="p1">}</p>
+<p class="p1">function typing(){var a=document.activeElement;return a&amp;&amp;a.tagName==="TEXTAREA"}</p>
+<p class="p1">async function castVote(id,v){</p>
+<p class="p1"><span class="Apple-converted-space">  </span>var mv=Object.assign({},myVotes());mv[id]=v;S.votes[S.me]=mv;</p>
+<p class="p1"><span class="Apple-converted-space">  </span>if(S.remote){try{await api("POST","votes",JSON.stringify({uid:S.me,joke_id:id,v:v}),{Prefer:"resolution=merge-duplicates,return=minimal"})}catch(e){}}</p>
+<p class="p1"><span class="Apple-converted-space">  </span>else ls("jr_votes",JSON.stringify(mv));</p>
+<p class="p1">}</p>
+<p class="p1">async function delJoke(id){</p>
+<p class="p1"><span class="Apple-converted-space">  </span>if(S.remote){</p>
+<p class="p1"><span class="Apple-converted-space">    </span>var r=await api("DELETE","jokes?id=eq."+encodeURIComponent(id),null,{"x-uid":S.me,Prefer:"return=representation"});</p>
+<p class="p1"><span class="Apple-converted-space">    </span>if(!r||!r.length)throw new Error("not deleted");</p>
+<p class="p1"><span class="Apple-converted-space">  </span>}</p>
+<p class="p1"><span class="Apple-converted-space">  </span>S.jokes=S.jokes.filter(function(j){return j.id!==id});</p>
+<p class="p1"><span class="Apple-converted-space">  </span>if(!S.remote)ls("jr_jokes",JSON.stringify(S.jokes));</p>
+<p class="p1"><span class="Apple-converted-space">  </span>else await pull();</p>
+<p class="p1">}</p>
+<p class="p1">async function addJoke(text){</p>
+<p class="p1"><span class="Apple-converted-space">  </span>var kind=kindNow();</p>
+<p class="p1"><span class="Apple-converted-space">  </span>if(S.remote){</p>
+<p class="p1"><span class="Apple-converted-space">    </span>if(S.noKind&amp;&amp;kind==="question")throw new Error("Polls need a database update. Run the latest analytics.sql.");</p>
+<p class="p1"><span class="Apple-converted-space">    </span>var row={text:text,uid:S.me};if(!S.noKind)row.kind=kind;</p>
+<p class="p1"><span class="Apple-converted-space">    </span>await api("POST","jokes",JSON.stringify(row),{Prefer:"return=minimal"});await pull();</p>
+<p class="p1"><span class="Apple-converted-space">  </span>}</p>
+<p class="p1"><span class="Apple-converted-space">  </span>else{S.jokes.unshift({id:"l"+Date.now(),text:text,uid:S.me,kind:kind,createdAt:Date.now()});ls("jr_jokes",JSON.stringify(S.jokes))}</p>
+<p class="p1">}</p>
+<p class="p2"><br></p>
+<p class="p1">/* ---- originality check ---- */</p>
+<p class="p1">var BLOCK=[</p>
+<p class="p1">"why did the chicken cross the road to get to the other side",</p>
+<p class="p1">"why dont scientists trust atoms because they make up everything",</p>
+<p class="p1">"i told my wife she was drawing her eyebrows too high she looked surprised",</p>
+<p class="p1">"im reading a book about anti gravity its impossible to put down",</p>
+<p class="p1">"what do you call a fake noodle an impasta",</p>
+<p class="p1">"why did the scarecrow win an award because he was outstanding in his field",</p>
+<p class="p1">"i used to hate facial hair but then it grew on me",</p>
+<p class="p1">"parallel lines have so much in common its a shame theyll never meet",</p>
+<p class="p1">"what do you call cheese that isnt yours nacho cheese",</p>
+<p class="p1">"why couldnt the bicycle stand up by itself because it was two tired",</p>
+<p class="p1">"im on a seafood diet i see food and i eat it",</p>
+<p class="p1">"time flies like an arrow fruit flies like a banana",</p>
+<p class="p1">"a horse walks into a bar the bartender asks why the long face",</p>
+<p class="p1">"why did the tomato turn red because it saw the salad dressing",</p>
+<p class="p1">"i would tell you a joke about construction but im still working on it",</p>
+<p class="p1">"whats the best thing about switzerland i dont know but the flag is a big plus",</p>
+<p class="p1">"did you hear about the claustrophobic astronaut he just needed a little space",</p>
+<p class="p1">"what do you call a bear with no teeth a gummy bear",</p>
+<p class="p1">"why did the math book look sad because it had too many problems",</p>
+<p class="p1">"how does a penguin build its house igloos it together",</p>
+<p class="p1">"what did the ocean say to the beach nothing it just waved",</p>
+<p class="p1">"why dont skeletons fight each other they dont have the guts",</p>
+<p class="p1">"what do you call a sleeping bull a bulldozer",</p>
+<p class="p1">"why did the golfer bring two pairs of pants in case he got a hole in one",</p>
+<p class="p1">"i only know 25 letters of the alphabet i dont know y",</p>
+<p class="p1">"whats orange and sounds like a parrot a carrot",</p>
+<p class="p1">"how do you organize a space party you planet",</p>
+<p class="p1">"why cant you hear a pterodactyl go to the bathroom because the p is silent",</p>
+<p class="p1">"why did the bicycle fall over because it was two tired",</p>
+<p class="p1">"i invented a new word plagiarism",</p>
+<p class="p1">"what do you call a factory that makes okay products a satisfactory",</p>
+<p class="p1">"why did the cookie go to the doctor because it felt crummy",</p>
+<p class="p1">"what do you call a dinosaur with an extensive vocabulary a thesaurus",</p>
+<p class="p1">"i got a job at a bakery because i kneaded dough",</p>
+<p class="p1">"how do you make a tissue dance you put a little boogie in it",</p>
+<p class="p1">"why was the math lecture so long the professor kept going off on a tangent",</p>
+<p class="p1">"what do you call a pile of cats a meowtain",</p>
+<p class="p1">"why do bees have sticky hair because they use honeycombs",</p>
+<p class="p1">"what did one wall say to the other wall ill meet you at the corner",</p>
+<p class="p1">"what did the zero say to the eight nice belt",</p>
+<p class="p1">"why did the invisible man turn down the job offer he couldnt see himself doing it",</p>
+<p class="p1">"i asked my dog whats two minus two he said nothing",</p>
+<p class="p1">"why did the coffee file a police report it got mugged",</p>
+<p class="p1">"whats the difference between a poorly dressed man on a tricycle and a well dressed man on a bicycle attire",</p>
+<p class="p1">"i chose to be a vegetarian but its really not my beef",</p>
+<p class="p1">"what do you call a boomerang that doesnt come back a stick"</p>
+<p class="p1">];</p>
+<p class="p1">var BT=[];</p>
+<p class="p1">function toks(t){return t.toLowerCase().replace(/[\u2019']/g,"").replace(/[^a-z0-9\s]/g," ").split(/\s+/).filter(Boolean)}</p>
+<p class="p1">BLOCK.forEach(function(x){BT.push(toks(x))});</p>
+<p class="p1">try{fetch("blocked-jokes.json").then(function(r){return r.ok?r.json():[]}).then(function(a){</p>
+<p class="p1"><span class="Apple-converted-space">  </span>if(Array.isArray(a))a.forEach(function(x){if(typeof x==="string"&amp;&amp;x.length&gt;8)BT.push(toks(x))});</p>
+<p class="p1">}).catch(function(){})}catch(e){}</p>
+<p class="p1">function overlap(a,b){</p>
+<p class="p1"><span class="Apple-converted-space">  </span>var sa={},sb={},ka=0,kb=0,i=0,w;</p>
+<p class="p1"><span class="Apple-converted-space">  </span>a.forEach(function(x){sa[x]=1});b.forEach(function(x){sb[x]=1});</p>
+<p class="p1"><span class="Apple-converted-space">  </span>for(w in sa){ka++;if(sb[w])i++}for(w in sb)kb++;</p>
+<p class="p1"><span class="Apple-converted-space">  </span>return{contain:ka?i/ka:0,jac:(ka+kb-i)?i/(ka+kb-i):0};</p>
+<p class="p1">}</p>
+<p class="p1">var BADW=Object.create(null);</p>
+<p class="p1">("fuck fucks fucked fucking fucker fuckers motherfucker motherfuckers fck fuk fuc fk shit shits shitty shitting bullshit sht shyt bullsht bitch bitches bitchy biatch btch bastard bastards asshole assholes ahole arsehole dumbass jackass dick dicks dickhead pussy pussies cunt cunts twat wank wanker whore whores slut sluts piss pissed pissing tits porn porno penis vagina boner blowjob handjob dildo orgasm cum douche douchebag wtf stfu nigger niggers nigga niggas faggot faggots fag fags retard retarded tranny spic kike chink").split(" ").forEach(function(w){BADW[w]=1});</p>
+<p class="p1">var STEMS=["fuck","shit","bitch","cunt","whore","slut"];</p>
+<p class="p1">try{fetch("blocked-words.json").then(function(r){return r.ok?r.json():[]}).then(function(a){</p>
+<p class="p1"><span class="Apple-converted-space">  </span>if(Array.isArray(a))a.forEach(function(x){if(typeof x==="string"&amp;&amp;x.trim())BADW[x.trim().toLowerCase()]=1});</p>
+<p class="p1">}).catch(function(){})}catch(e){}</p>
+<p class="p1">var LEET={"@":"a","$":"s","0":"o","1":"i","3":"e","4":"a","5":"s","7":"t"};</p>
+<p class="p1">function profane(text){</p>
+<p class="p1"><span class="Apple-converted-space">  </span>var x=text.toLowerCase().replace(/[@$013457]/g,function(c){return LEET[c]});</p>
+<p class="p1"><span class="Apple-converted-space">  </span>x=x.replace(/[\u2019']/g,"").replace(/\*/g,"").replace(/(.)\1{2,}/g,"$1");</p>
+<p class="p1"><span class="Apple-converted-space">  </span>if(/(^|[^a-z])f[\s.\-_]{1,2}u[\s.\-_]{1,2}c[\s.\-_]{1,2}k/.test(x)||/(^|[^a-z])s[\s.\-_]{1,2}h[\s.\-_]{1,2}i[\s.\-_]{1,2}t/.test(x))return true;</p>
+<p class="p1"><span class="Apple-converted-space">  </span>var w=x.split(/[^a-z]+/).filter(Boolean);</p>
+<p class="p1"><span class="Apple-converted-space">  </span>for(var i=0;i&lt;w.length;i++){</p>
+<p class="p1"><span class="Apple-converted-space">    </span>if(BADW[w[i]])return true;</p>
+<p class="p1"><span class="Apple-converted-space">    </span>for(var j=0;j&lt;STEMS.length;j++)if(w[i].indexOf(STEMS[j])===0)return true;</p>
+<p class="p1"><span class="Apple-converted-space">  </span>}</p>
+<p class="p1"><span class="Apple-converted-space">  </span>return false;</p>
+<p class="p1">}</p>
+<p class="p1">function check(text){</p>
+<p class="p1"><span class="Apple-converted-space">  </span>if(profane(text))return S.q?"Keep it clean. No profanity.":"Clean humor only. No profanity.";</p>
+<p class="p1"><span class="Apple-converted-space">  </span>var t=toks(text);if(t.length&lt;3)return null;</p>
+<p class="p1"><span class="Apple-converted-space">  </span>if(!S.q)for(var i=0;i&lt;BT.length;i++){</p>
+<p class="p1"><span class="Apple-converted-space">    </span>if(BT[i].length&gt;=5&amp;&amp;overlap(BT[i],t).contain&gt;=0.8)return "That one\u2019s a classic. Try something original.";</p>
+<p class="p1"><span class="Apple-converted-space">  </span>}</p>
+<p class="p1"><span class="Apple-converted-space">  </span>var pl=pool();</p>
+<p class="p1"><span class="Apple-converted-space">  </span>for(var j=0;j&lt;pl.length;j++){</p>
+<p class="p1"><span class="Apple-converted-space">    </span>if(overlap(toks(pl[j].text),t).jac&gt;=0.7)return S.q?"Too close to a poll already posted.":"Too close to a joke already posted.";</p>
+<p class="p1"><span class="Apple-converted-space">  </span>}</p>
+<p class="p1"><span class="Apple-converted-space">  </span>return null;</p>
+<p class="p1">}</p>
+<p class="p2"><br></p>
+<p class="p1">/* ---- sign in (username + optional password) ---- */</p>
+<p class="p1">/* Supabase needs an email-shaped login, so each username gets a private placeholder address.</p>
+<p class="p1"><span class="Apple-converted-space">   </span>No email is ever sent. Change EMAIL_DOMAIN only if sign-up says the address is invalid. */</p>
+<p class="p1">var EMAIL_DOMAIN="example.com";</p>
+<p class="p1">var A={mode:"in",step:"user",username:"",pw:"",pwMode:"pw",err:""};</p>
+<p class="p1">function synEmail(u){return u.toLowerCase()+"@"+EMAIL_DOMAIN}</p>
+<p class="p1">function openPw(u){return "open:"+u.toLowerCase()+":jokerater"} /* used for accounts with no password */</p>
+<p class="p1">function authMsg(e){</p>
+<p class="p1"><span class="Apple-converted-space">  </span>var m=String((e&amp;&amp;e.message)||""),c=String((e&amp;&amp;e.code)||"");</p>
+<p class="p1"><span class="Apple-converted-space">  </span>if(c==="user_already_exists"||/already registered|already been registered/i.test(m))return "That username is taken.";</p>
+<p class="p1"><span class="Apple-converted-space">  </span>if(c==="weak_password"||/password should|weak/i.test(m))return "Password needs 6 or more characters.";</p>
+<p class="p1"><span class="Apple-converted-space">  </span>if(c==="signup_disabled")return "Sign-ups are turned off.";</p>
+<p class="p1"><span class="Apple-converted-space">  </span>if(c==="email_address_invalid"||/email address.*invalid|invalid.*email/i.test(m))return "Sign-up isn’t ready yet. Try again later.";</p>
+<p class="p1"><span class="Apple-converted-space">  </span>if(e&amp;&amp;(e.status===429||/rate limit/i.test(m)||/rate_limit/.test(c)))return "Too many tries. Wait a minute and try again.";</p>
+<p class="p1"><span class="Apple-converted-space">  </span>if(/Failed to fetch|NetworkError/i.test(m))return "Can’t reach the server. Try again.";</p>
+<p class="p1"><span class="Apple-converted-space">  </span>return m||"Something went wrong.";</p>
+<p class="p1">}</p>
+<p class="p1">async function passwordLogin(un,pw){</p>
+<p class="p1"><span class="Apple-converted-space">  </span>try{return await authCall("token?grant_type=password",{email:synEmail(un),password:pw})}</p>
+<p class="p1"><span class="Apple-converted-space">  </span>catch(e){if(e&amp;&amp;(e.status===400||e.status===422)&amp;&amp;!/rate/i.test(String(e.message)))return null;throw e}</p>
+<p class="p1">}</p>
+<p class="p1">async function finishLogin(r,un){</p>
+<p class="p1"><span class="Apple-converted-space">  </span>saveSess(r);S.username=un;A.step="user";A.pw="";A.err="";</p>
+<p class="p1"><span class="Apple-converted-space">  </span>await afterSignIn();</p>
+<p class="p1">}</p>
+<p class="p1">function viewAuth(){</p>
+<p class="p1"><span class="Apple-converted-space">  </span>var locked=A.mode==="in"&amp;&amp;A.step==="pass";</p>
+<p class="p1"><span class="Apple-converted-space">  </span>var h='&lt;div class="auth"&gt;&lt;div class="seg"&gt;&lt;button data-m="in" class="'+(A.mode==="in"?"on":"")+'"&gt;Sign in&lt;/button&gt;&lt;button data-m="new" class="'+(A.mode==="new"?"on":"")+'"&gt;Create account&lt;/button&gt;&lt;/div&gt;';</p>
+<p class="p1"><span class="Apple-converted-space">  </span>h+='&lt;input id="au" placeholder="Username" maxlength="20" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false"'+(locked?" readonly":"")+' value="'+esc(A.username)+'"&gt;';</p>
+<p class="p1"><span class="Apple-converted-space">  </span>if(A.mode==="new"){</p>
+<p class="p1"><span class="Apple-converted-space">    </span>h+='&lt;div class="help"&gt;3–20 letters, numbers or _&lt;/div&gt;';</p>
+<p class="p1"><span class="Apple-converted-space">    </span>h+='&lt;div class="seg"&gt;&lt;button data-p="pw" class="'+(A.pwMode==="pw"?"on":"")+'"&gt;Password&lt;/button&gt;&lt;button data-p="none" class="'+(A.pwMode==="none"?"on":"")+'"&gt;No password&lt;/button&gt;&lt;/div&gt;';</p>
+<p class="p1"><span class="Apple-converted-space">    </span>if(A.pwMode==="pw")h+='&lt;input id="ap" type="password" placeholder="Password (6+ characters)" autocomplete="new-password" value="'+esc(A.pw)+'"&gt;&lt;div class="help"&gt;Passwords can’t be reset, so remember it.&lt;/div&gt;';</p>
+<p class="p1"><span class="Apple-converted-space">    </span>else h+='&lt;div class="help"&gt;Anyone who knows your username can sign in as you.&lt;/div&gt;';</p>
+<p class="p1"><span class="Apple-converted-space">    </span>h+='&lt;button class="go" id="asend"&gt;Create account&lt;/button&gt;';</p>
+<p class="p1"><span class="Apple-converted-space">  </span>}else{</p>
+<p class="p1"><span class="Apple-converted-space">    </span>if(locked)h+='&lt;input id="ap" type="password" placeholder="Password" autocomplete="current-password"&gt;';</p>
+<p class="p1"><span class="Apple-converted-space">    </span>h+='&lt;button class="go" id="asend"&gt;'+(locked?"Sign in":"Continue")+'&lt;/button&gt;';</p>
+<p class="p1"><span class="Apple-converted-space">    </span>if(locked)h+='&lt;div class="alinks"&gt;&lt;button id="aback"&gt;Back&lt;/button&gt;&lt;span&gt;&lt;/span&gt;&lt;/div&gt;';</p>
+<p class="p1"><span class="Apple-converted-space">  </span>}</p>
+<p class="p1"><span class="Apple-converted-space">  </span>if(!locked)h+='&lt;div class="alinks" style="justify-content:center"&gt;&lt;button id="aguest"&gt;Continue as guest&lt;/button&gt;&lt;/div&gt;';</p>
+<p class="p1"><span class="Apple-converted-space">  </span>h+='&lt;div class="err" id="aerr"&gt;'+esc(A.err)+'&lt;/div&gt;&lt;/div&gt;';</p>
+<p class="p1"><span class="Apple-converted-space">  </span>main.innerHTML=h;</p>
+<p class="p1"><span class="Apple-converted-space">  </span>function grab(){var u=$("#au"),p=$("#ap");if(u)A.username=u.value;if(p)A.pw=p.value}</p>
+<p class="p1"><span class="Apple-converted-space">  </span>main.querySelectorAll(".seg button[data-m]").forEach(function(b){b.onclick=function(){grab();A.mode=b.dataset.m;A.step="user";A.pw="";A.err="";viewAuth()}});</p>
+<p class="p1"><span class="Apple-converted-space">  </span>main.querySelectorAll(".seg button[data-p]").forEach(function(b){b.onclick=function(){grab();A.pwMode=b.dataset.p;A.pw="";A.err="";viewAuth()}});</p>
+<p class="p1"><span class="Apple-converted-space">  </span>var sd=$("#asend");</p>
+<p class="p1"><span class="Apple-converted-space">  </span>sd.onclick=function(){grab();if(A.mode==="new")createAccount();else if(A.step==="pass")signInWithPassword();else continueSignIn()};</p>
+<p class="p1"><span class="Apple-converted-space">  </span>main.querySelectorAll("input").forEach(function(i){i.addEventListener("keydown",function(ev){if(ev.key==="Enter")sd.click()})});</p>
+<p class="p1"><span class="Apple-converted-space">  </span>var bk=$("#aback");if(bk)bk.onclick=function(){A.step="user";A.pw="";A.err="";viewAuth()};</p>
+<p class="p1"><span class="Apple-converted-space">  </span>var gb=$("#aguest");if(gb)gb.onclick=guestSignIn;</p>
+<p class="p1"><span class="Apple-converted-space">  </span>var pf=$("#ap");if(pf&amp;&amp;locked)pf.focus();</p>
+<p class="p1">}</p>
+<p class="p1">function busyBtn(t){var b=$("#asend");if(b){b.disabled=true;b.textContent=t}}</p>
+<p class="p1">async function guestSignIn(){</p>
+<p class="p1"><span class="Apple-converted-space">  </span>var b=$("#aguest");if(b){b.disabled=true;b.textContent="One moment…"}</p>
+<p class="p1"><span class="Apple-converted-space">  </span>try{</p>
+<p class="p1"><span class="Apple-converted-space">    </span>var r=await authCall("signup",{data:{}}); /* no email or password = a guest account */</p>
+<p class="p1"><span class="Apple-converted-space">    </span>if(!r||!r.access_token){A.err="Guest accounts aren’t available yet.";return viewAuth()}</p>
+<p class="p1"><span class="Apple-converted-space">    </span>saveSess(r);S.username="";A.step="user";A.err="";</p>
+<p class="p1"><span class="Apple-converted-space">    </span>await afterSignIn();return;</p>
+<p class="p1"><span class="Apple-converted-space">  </span>}catch(e){</p>
+<p class="p1"><span class="Apple-converted-space">    </span>A.err=(e&amp;&amp;e.code==="anonymous_provider_disabled")||/anonymous/i.test(String(e&amp;&amp;e.message))?"Guest accounts aren’t turned on yet.":authMsg(e);</p>
+<p class="p1"><span class="Apple-converted-space">  </span>}</p>
+<p class="p1"><span class="Apple-converted-space">  </span>viewAuth();</p>
+<p class="p1">}</p>
+<p class="p1">async function continueSignIn(){</p>
+<p class="p1"><span class="Apple-converted-space">  </span>var un=(A.username||"").trim();</p>
+<p class="p1"><span class="Apple-converted-space">  </span>if(!/^[A-Za-z0-9_]{3,20}$/.test(un)){A.err="Enter your username.";return viewAuth()}</p>
+<p class="p1"><span class="Apple-converted-space">  </span>busyBtn("Checking…");</p>
+<p class="p1"><span class="Apple-converted-space">  </span>try{</p>
+<p class="p1"><span class="Apple-converted-space">    </span>var free=await api("POST","rpc/username_available",JSON.stringify({u:un}));</p>
+<p class="p1"><span class="Apple-converted-space">    </span>if(free!==false){A.err="No account with that username. Try Create account.";return viewAuth()}</p>
+<p class="p1"><span class="Apple-converted-space">    </span>var r=await passwordLogin(un,openPw(un));</p>
+<p class="p1"><span class="Apple-converted-space">    </span>if(r){await finishLogin(r,un);return}</p>
+<p class="p1"><span class="Apple-converted-space">    </span>A.step="pass";A.pw="";A.err="";</p>
+<p class="p1"><span class="Apple-converted-space">  </span>}catch(e){A.err=authMsg(e)}</p>
+<p class="p1"><span class="Apple-converted-space">  </span>viewAuth();</p>
+<p class="p1">}</p>
+<p class="p1">async function signInWithPassword(){</p>
+<p class="p1"><span class="Apple-converted-space">  </span>var un=(A.username||"").trim();</p>
+<p class="p1"><span class="Apple-converted-space">  </span>if(!A.pw){A.err="Enter your password.";return viewAuth()}</p>
+<p class="p1"><span class="Apple-converted-space">  </span>busyBtn("Signing in…");</p>
+<p class="p1"><span class="Apple-converted-space">  </span>try{</p>
+<p class="p1"><span class="Apple-converted-space">    </span>var r=await passwordLogin(un,A.pw);</p>
+<p class="p1"><span class="Apple-converted-space">    </span>if(!r){A.err="Wrong password.";A.pw="";return viewAuth()}</p>
+<p class="p1"><span class="Apple-converted-space">    </span>await finishLogin(r,un);return;</p>
+<p class="p1"><span class="Apple-converted-space">  </span>}catch(e){A.err=authMsg(e)}</p>
+<p class="p1"><span class="Apple-converted-space">  </span>viewAuth();</p>
+<p class="p1">}</p>
+<p class="p1">async function createAccount(){</p>
+<p class="p1"><span class="Apple-converted-space">  </span>var un=(A.username||"").trim();</p>
+<p class="p1"><span class="Apple-converted-space">  </span>if(!/^[A-Za-z0-9_]{3,20}$/.test(un)){A.err="Username: 3–20 letters, numbers or _.";return viewAuth()}</p>
+<p class="p1"><span class="Apple-converted-space">  </span>if(profane(un)){A.err="Pick a clean username.";return viewAuth()}</p>
+<p class="p1"><span class="Apple-converted-space">  </span>if(A.pwMode==="pw"&amp;&amp;A.pw.length&lt;6){A.err="Password needs 6 or more characters.";return viewAuth()}</p>
+<p class="p1"><span class="Apple-converted-space">  </span>busyBtn("Creating…");</p>
+<p class="p1"><span class="Apple-converted-space">  </span>try{</p>
+<p class="p1"><span class="Apple-converted-space">    </span>var free=await api("POST","rpc/username_available",JSON.stringify({u:un}));</p>
+<p class="p1"><span class="Apple-converted-space">    </span>if(free===false){A.err="That username is taken.";return viewAuth()}</p>
+<p class="p1"><span class="Apple-converted-space">    </span>var r=await authCall("signup",{email:synEmail(un),password:A.pwMode==="pw"?A.pw:openPw(un),data:{username:un}});</p>
+<p class="p1"><span class="Apple-converted-space">    </span>if(!r||!r.access_token){A.err="Sign-up isn’t ready yet. (Owner: turn off “Confirm email” in Supabase.)";return viewAuth()}</p>
+<p class="p1"><span class="Apple-converted-space">    </span>await finishLogin(r,un);return;</p>
+<p class="p1"><span class="Apple-converted-space">  </span>}catch(e){A.err=authMsg(e)}</p>
+<p class="p1"><span class="Apple-converted-space">  </span>viewAuth();</p>
+<p class="p1">}</p>
+<p class="p1">function signOut(){</p>
+<p class="p1"><span class="Apple-converted-space">  </span>if(S.guest&amp;&amp;!confirm("Signing out deletes this guest account’s history. Sign out anyway?"))return;</p>
+<p class="p1"><span class="Apple-converted-space">  </span>try{if(AUTH.tok)fetch(CFG.URL.replace(/\/$/,"")+"/auth/v1/logout",{method:"POST",headers:{apikey:CFG.KEY,Authorization:"Bearer "+AUTH.tok}}).catch(function(){})}catch(e){}</p>
+<p class="p1"><span class="Apple-converted-space">  </span>signOutLocal();</p>
+<p class="p1">}</p>
+<p class="p2"><br></p>
+<p class="p1">/* ---- Leaders ---- */</p>
+<p class="p1">function viewLeaders(){</p>
+<p class="p1"><span class="Apple-converted-space">  </span>$("#foot").innerHTML="";</p>
+<p class="p1"><span class="Apple-converted-space">  </span>var kk=kindNow();</p>
+<p class="p1"><span class="Apple-converted-space">  </span>if(S.lbKind!==kk){S.lb=null;S.lbErr=null}</p>
+<p class="p1"><span class="Apple-converted-space">  </span>var fresh=S.lb&amp;&amp;Date.now()-S.lbAt&lt;30000;</p>
+<p class="p1"><span class="Apple-converted-space">  </span>if(!fresh&amp;&amp;!S.lbBusy&amp;&amp;S.remote){</p>
+<p class="p1"><span class="Apple-converted-space">    </span>S.lbBusy=true;</p>
+<p class="p1"><span class="Apple-converted-space">    </span>var lbCall=function(a){return api("POST","rpc/get_leaderboard",JSON.stringify(a))};</p>
+<p class="p1"><span class="Apple-converted-space">    </span>lbCall({kind_filter:kk})</p>
+<p class="p1"><span class="Apple-converted-space">      </span>.catch(function(e){if(kk==="joke"&amp;&amp;/404|PGRST202/.test(String(e&amp;&amp;e.message)))return lbCall({});throw e}) /* older database function */</p>
+<p class="p1"><span class="Apple-converted-space">      </span>.then(function(r){S.lb=r||[];S.lbKind=kk;S.lbErr=null;S.lbAt=Date.now()})</p>
+<p class="p1"><span class="Apple-converted-space">      </span>.catch(function(e){S.lbErr=/404|PGRST202/.test(String(e&amp;&amp;e.message))?"setup":"error";S.lbAt=Date.now()})</p>
+<p class="p1"><span class="Apple-converted-space">      </span>.then(function(){S.lbBusy=false;if(S.mode==="leaders")render()});</p>
+<p class="p1"><span class="Apple-converted-space">  </span>}</p>
+<p class="p1"><span class="Apple-converted-space">  </span>var h='&lt;div class="lb"&gt;&lt;h2&gt;'+(S.q?"Top askers":"Top comedians")+'&lt;/h2&gt;';</p>
+<p class="p1"><span class="Apple-converted-space">  </span>if(!S.remote)h+='&lt;div class="none"&gt;The leaderboard needs the shared app.&lt;/div&gt;';</p>
+<p class="p1"><span class="Apple-converted-space">  </span>else if(S.lbErr==="setup")h+='&lt;div class="none"&gt;Leaderboard isn’t set up yet.&lt;/div&gt;';</p>
+<p class="p1"><span class="Apple-converted-space">  </span>else if(S.lbErr&amp;&amp;!S.lb)h+='&lt;div class="none"&gt;Can’t load the leaderboard. Try again.&lt;/div&gt;';</p>
+<p class="p1"><span class="Apple-converted-space">  </span>else if(!S.lb)h+='&lt;div class="empty"&gt;⏳&lt;/div&gt;';</p>
+<p class="p1"><span class="Apple-converted-space">  </span>else if(!S.lb.length)h+='&lt;div class="none"&gt;No one has 5 ratings yet.&lt;/div&gt;';</p>
+<p class="p1"><span class="Apple-converted-space">  </span>else{</p>
+<p class="p1"><span class="Apple-converted-space">    </span>S.lb.forEach(function(x,i){</p>
+<p class="p1"><span class="Apple-converted-space">      </span>var me=S.username&amp;&amp;x.username.toLowerCase()===S.username.toLowerCase();</p>
+<p class="p1"><span class="Apple-converted-space">      </span>h+='&lt;div class="r'+(me?' me':'')+'"&gt;&lt;div class="n"&gt;'+(i+1)+'&lt;/div&gt;&lt;div class="u"&gt;@'+esc(x.username)+(me?' (you)':'')+'&lt;small&gt;'+x.jokes+' '+(S.q?'poll':'joke')+(x.jokes===1?'':'s')+' · '+x.ratings+' ratings&lt;/small&gt;&lt;/div&gt;&lt;div class="p"&gt;'+Math.round(x.pct)+'%&lt;small&gt;'+x.funny+' laughs&lt;/small&gt;&lt;/div&gt;&lt;/div&gt;';</p>
+<p class="p1"><span class="Apple-converted-space">    </span>});</p>
+<p class="p1"><span class="Apple-converted-space">    </span>h+='&lt;p class="help" style="margin-top:14px"&gt;Ranked by % funny. Needs 5+ ratings.&lt;/p&gt;';</p>
+<p class="p1"><span class="Apple-converted-space">  </span>}</p>
+<p class="p1"><span class="Apple-converted-space">  </span>main.innerHTML=h+'&lt;/div&gt;';</p>
+<p class="p1">}</p>
+<p class="p2"><br></p>
+<p class="p1">/* ---- Comedian ---- */</p>
+<p class="p1">function viewComedian(){</p>
+<p class="p1"><span class="Apple-converted-space">  </span>var mine=pool().filter(function(j){return j.uid===S.me});</p>
+<p class="p1"><span class="Apple-converted-space">  </span>var h='&lt;div class="wrap"&gt;&lt;textarea id="jt" maxlength="400" aria-label="Joke"&gt;'+esc(S.draft)+'&lt;/textarea&gt;&lt;div class="cur" id="cur"&gt;&lt;/div&gt;&lt;div class="wlmid" id="wlmid"&gt;'+waitlistHtml()+'&lt;/div&gt;&lt;/div&gt;&lt;button class="go" id="go"&gt;Post&lt;/button&gt;&lt;div class="err" id="err"&gt;&lt;/div&gt;&lt;h2&gt;History&lt;/h2&gt;';</p>
+<p class="p1"><span class="Apple-converted-space">  </span>if(!mine.length)h+='&lt;div class="none"&gt;'+(S.q?"No polls yet":"No jokes yet")+'&lt;/div&gt;';</p>
+<p class="p1"><span class="Apple-converted-space">  </span>mine.forEach(function(j){</p>
+<p class="p1"><span class="Apple-converted-space">    </span>var s=stats(j.id),f=s.t?Math.round(s.f/s.t*100):0,n=s.t?100-f:0;</p>
+<p class="p1"><span class="Apple-converted-space">    </span>h+='&lt;div class="row"&gt;&lt;div class="t"&gt;'+esc(j.text)+'&lt;/div&gt;'+</p>
+<p class="p1"><span class="Apple-converted-space">      </span>'&lt;div class="pct"&gt;&lt;span&gt;'+(s.t?f+'%':'—')+'&lt;/span&gt;&lt;span&gt;'+(s.t?n+'%':'')+'&lt;/span&gt;&lt;/div&gt;'+</p>
+<p class="p1"><span class="Apple-converted-space">      </span>'&lt;div class="bar"&gt;&lt;i style="width:'+f+'%"&gt;&lt;/i&gt;&lt;/div&gt;'+</p>
+<p class="p1"><span class="Apple-converted-space">      </span>'&lt;div class="meta"&gt;&lt;span&gt;'+s.f+' funny&lt;/span&gt;&lt;span&gt;'+s.n+' not&lt;/span&gt;&lt;/div&gt;'+</p>
+<p class="p1"><span class="Apple-converted-space">      </span>'&lt;div class="dl"&gt;&lt;button class="del" data-id="'+esc(j.id)+'"&gt;Delete&lt;/button&gt;&lt;/div&gt;&lt;/div&gt;';</p>
+<p class="p1"><span class="Apple-converted-space">  </span>});</p>
+<p class="p1"><span class="Apple-converted-space">  </span>if(S.remote&amp;&amp;S.authed)h+='&lt;div class="acct"&gt;'+(S.guest?'Guest account':'Signed in as &lt;b&gt;@'+esc(S.username||"")+'&lt;/b&gt;')+' · &lt;button id="so"&gt;Sign out&lt;/button&gt;&lt;/div&gt;';</p>
+<p class="p1"><span class="Apple-converted-space">  </span>main.innerHTML=h;</p>
+<p class="p1"><span class="Apple-converted-space">  </span>var so=$("#so");if(so)so.onclick=signOut;</p>
+<p class="p1"><span class="Apple-converted-space">  </span>bindWaitlist();</p>
+<p class="p1"><span class="Apple-converted-space">  </span>main.querySelectorAll(".del").forEach(function(b){b.onclick=async function(){</p>
+<p class="p1"><span class="Apple-converted-space">    </span>if(!confirm(S.q?"Delete this poll?":"Delete this joke?"))return;</p>
+<p class="p1"><span class="Apple-converted-space">    </span>try{await delJoke(b.dataset.id)}catch(e){alert("Couldn’t delete that joke.")}</p>
+<p class="p1"><span class="Apple-converted-space">    </span>render();</p>
+<p class="p1"><span class="Apple-converted-space">  </span>}});</p>
+<p class="p1"><span class="Apple-converted-space">  </span>var jt=$("#jt"),cur=$("#cur");</p>
+<p class="p1"><span class="Apple-converted-space">  </span>function sync(){cur.classList.toggle("hide",jt.value.length&gt;0);jt.classList.toggle("e",!jt.value.length);var wm=$("#wlmid");if(wm)wm.style.display=jt.value.length?"none":""}</p>
+<p class="p1"><span class="Apple-converted-space">  </span>jt.oninput=function(){S.draft=jt.value;sync();$("#err").textContent=""};sync();jt.focus();</p>
+<p class="p1"><span class="Apple-converted-space">  </span>$("#go").onclick=async function(){</p>
+<p class="p1"><span class="Apple-converted-space">    </span>var t=jt.value.trim();if(t.length&lt;3){jt.focus();return}</p>
+<p class="p1"><span class="Apple-converted-space">    </span>var bad=null;try{bad=check(t)}catch(x){}</p>
+<p class="p1"><span class="Apple-converted-space">    </span>if(bad){$("#err").textContent=bad;return}</p>
+<p class="p1"><span class="Apple-converted-space">    </span>var b=$("#go");b.disabled=true;$("#err").textContent="";</p>
+<p class="p1"><span class="Apple-converted-space">    </span>try{await addJoke(t);S.draft="";render()}catch(e){b.disabled=false;$("#err").textContent="Couldn’t post ("+((e&amp;&amp;e.message)||"error")+"). Try again."}</p>
+<p class="p1"><span class="Apple-converted-space">  </span>};</p>
+<p class="p1">}</p>
+<p class="p2"><br></p>
+<p class="p1">/* ---- Rater ---- */</p>
+<p class="p1">function viewRater(){</p>
+<p class="p1"><span class="Apple-converted-space">  </span>var mv=myVotes();</p>
+<p class="p1"><span class="Apple-converted-space">  </span>var deck=pool().filter(function(j){return mv[j.id]===undefined&amp;&amp;(S.test||j.uid!==S.me)});</p>
+<p class="p1"><span class="Apple-converted-space">  </span>var rk=S.rk||(S.rk={});</p>
+<p class="p1"><span class="Apple-converted-space">  </span>deck.forEach(function(j){if(rk[j.id]===undefined)rk[j.id]=Math.random()});</p>
+<p class="p1"><span class="Apple-converted-space">  </span>deck.sort(function(a,b){return (a.id===S.cur?-1:b.id===S.cur?1:0)||rk[a.id]-rk[b.id]});</p>
+<p class="p1"><span class="Apple-converted-space">  </span>if(deck.length)S.cur=deck[0].id;</p>
+<p class="p1"><span class="Apple-converted-space">  </span>var quick='';$("#foot").innerHTML='&lt;button class="quick" id="qb"&gt;+ '+(S.q?"Poll":"Joke")+'&lt;/button&gt;&lt;button class="quick" id="tb" style="border-style:dashed;font-size:12px"&gt;Test: '+(S.test?'on':'off')+'&lt;/button&gt;';$("#qb").onclick=openSheet;</p>
+<p class="p1"><span class="Apple-converted-space">  </span>if(!S.loaded){main.innerHTML='&lt;div class="empty"&gt;⏳&lt;/div&gt;';return}</p>
+<p class="p1"><span class="Apple-converted-space">  </span>if(!deck.length){main.innerHTML='&lt;div class="empty"&gt;'+waitlistHtml()+'&lt;/div&gt;';bindWaitlist();return}</p>
+<p class="p1"><span class="Apple-converted-space">  </span>var top=deck[0],next=deck[1];</p>
+<p class="p1"><span class="Apple-converted-space">  </span>main.innerHTML='&lt;p class="help" style="margin:0 0 12px"&gt;Swipe right if it made you laugh. Left if it didn’t.&lt;/p&gt;&lt;div class="deck"&gt;'+(next?'&lt;div class="card back"&gt;&lt;div class="txt"&gt;'+esc(next.text)+'&lt;/div&gt;&lt;/div&gt;':"")+</p>
+<p class="p1"><span class="Apple-converted-space">    </span>'&lt;div class="card" id="card"&gt;&lt;span class="stamp l"&gt;NOPE&lt;/span&gt;&lt;span class="stamp r"&gt;LOL&lt;/span&gt;&lt;div class="txt"&gt;'+esc(top.text)+'&lt;/div&gt;&lt;/div&gt;&lt;/div&gt;'+</p>
+<p class="p1"><span class="Apple-converted-space">    </span>'&lt;div class="btns"&gt;&lt;button class="no" id="bNo" aria-label="Not funny"&gt;😐&lt;/button&gt;&lt;button class="yes" id="bYes" aria-label="Funny"&gt;😂&lt;/button&gt;&lt;/div&gt;'+quick;</p>
+<p class="p1"><span class="Apple-converted-space">  </span>$("#qb").onclick=openSheet;</p>
+<p class="p1"><span class="Apple-converted-space">  </span>var card=$("#card"),sl=card.querySelector(".l"),sr=card.querySelector(".r"),sx=0,dx=0,drag=false;</p>
+<p class="p1"><span class="Apple-converted-space">  </span>function setX(x){card.style.transform="translateX("+x+"px) rotate("+(x/18)+"deg)";sr.style.opacity=Math.max(0,Math.min(1,x/90));sl.style.opacity=Math.max(0,Math.min(1,-x/90))}</p>
+<p class="p1"><span class="Apple-converted-space">  </span>function fling(d){</p>
+<p class="p1"><span class="Apple-converted-space">    </span>busy=true;card.style.transition="transform .3s ease,opacity .3s";</p>
+<p class="p1"><span class="Apple-converted-space">    </span>card.style.transform="translateX("+(d*520)+"px) rotate("+(d*30)+"deg)";card.style.opacity="0";</p>
+<p class="p1"><span class="Apple-converted-space">    </span>castVote(top.id,d&gt;0?1:0);</p>
+<p class="p1"><span class="Apple-converted-space">    </span>setTimeout(function(){busy=false;render()},280);</p>
+<p class="p1"><span class="Apple-converted-space">  </span>}</p>
+<p class="p1"><span class="Apple-converted-space">  </span>card.addEventListener("pointerdown",function(e){drag=true;sx=e.clientX;card.setPointerCapture(e.pointerId);card.style.transition="none"});</p>
+<p class="p1"><span class="Apple-converted-space">  </span>card.addEventListener("pointermove",function(e){if(!drag)return;dx=e.clientX-sx;setX(dx)});</p>
+<p class="p1"><span class="Apple-converted-space">  </span>function end(){if(!drag)return;drag=false;if(dx&gt;100)fling(1);else if(dx&lt;-100)fling(-1);else{card.style.transition="transform .2s";setX(0)}dx=0}</p>
+<p class="p1"><span class="Apple-converted-space">  </span>card.addEventListener("pointerup",end);card.addEventListener("pointercancel",end);</p>
+<p class="p1"><span class="Apple-converted-space">  </span>$("#bYes").onclick=function(){if(!busy){sr.style.opacity=1;fling(1)}};</p>
+<p class="p1"><span class="Apple-converted-space">  </span>$("#bNo").onclick=function(){if(!busy){sl.style.opacity=1;fling(-1)}};</p>
+<p class="p1">}</p>
+<p class="p2"><br></p>
+<p class="p1">/* ---- quick submit ---- */</p>
+<p class="p1">var sheet=$("#sheet");</p>
+<p class="p1">function openSheet(){sheet.classList.add("open");$("#qt").focus()}</p>
+<p class="p1">function closeSheet(){sheet.classList.remove("open");$("#qt").blur()}</p>
+<p class="p1">sheet.addEventListener("click",function(e){if(e.target===sheet)closeSheet()});</p>
+<p class="p1">$("#qt").addEventListener("input",function(){$("#qerr").textContent=""});</p>
+<p class="p1">$("#qg").onclick=async function(){</p>
+<p class="p1"><span class="Apple-converted-space">  </span>var t=$("#qt").value.trim();if(t.length&lt;3)return;</p>
+<p class="p1"><span class="Apple-converted-space">  </span>var bad=check(t);if(bad){$("#qerr").textContent=bad;return}</p>
+<p class="p1"><span class="Apple-converted-space">  </span>var b=$("#qg");b.disabled=true;</p>
+<p class="p1"><span class="Apple-converted-space">  </span>try{await addJoke(t);$("#qt").value="";closeSheet()}catch(e){$("#qerr").textContent="Couldn’t post ("+((e&amp;&amp;e.message)||"error")+")"}</p>
+<p class="p1"><span class="Apple-converted-space">  </span>b.disabled=false;</p>
+<p class="p1">};</p>
+<p class="p2"><br></p>
+<p class="p1">/* ---- waitlist ---- */</p>
+<p class="p1">function waitlistHtml(){</p>
+<p class="p1"><span class="Apple-converted-space">  </span>if(!FEATURES.waitlist||(S.remote&amp;&amp;!S.authed))return "";</p>
+<p class="p1"><span class="Apple-converted-space">  </span>var joined=S.wlJoined||ls("jr_wl_"+S.me)==="1";</p>
+<p class="p1"><span class="Apple-converted-space">  </span>if(joined)return '&lt;div class="wlok"&gt;You’re on the waitlist.&lt;/div&gt;';</p>
+<p class="p1"><span class="Apple-converted-space">  </span>return '&lt;button class="wlbtn" id="wlb"&gt;Join the Waitlist for the Full Version&lt;/button&gt;';</p>
+<p class="p1">}</p>
+<p class="p1">function bindWaitlist(){var b=$("#wlb");if(b)b.onclick=openWaitlist}</p>
+<p class="p1">var wsheet=$("#wsheet");</p>
+<p class="p1">function openWaitlist(){</p>
+<p class="p1"><span class="Apple-converted-space">  </span>$("#wlerr").textContent="";wsheet.classList.add("open");$("#wem").focus();</p>
+<p class="p1">}</p>
+<p class="p1">function closeWaitlist(){wsheet.classList.remove("open");$("#wem").blur()}</p>
+<p class="p1">wsheet.addEventListener("click",function(e){if(e.target===wsheet)closeWaitlist()});</p>
+<p class="p1">$("#wlgo").onclick=async function(){</p>
+<p class="p1"><span class="Apple-converted-space">  </span>var em=$("#wem").value.trim().toLowerCase();</p>
+<p class="p1"><span class="Apple-converted-space">  </span>if(em&amp;&amp;!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(em)){$("#wlerr").textContent="That email doesn’t look right.";return}</p>
+<p class="p1"><span class="Apple-converted-space">  </span>var b=$("#wlgo");b.disabled=true;</p>
+<p class="p1"><span class="Apple-converted-space">  </span>try{</p>
+<p class="p1"><span class="Apple-converted-space">    </span>if(S.remote){</p>
+<p class="p1"><span class="Apple-converted-space">      </span>try{await api("POST","waitlist",JSON.stringify({uid:S.me,email:em||null}),{Prefer:"return=minimal"})}</p>
+<p class="p1"><span class="Apple-converted-space">      </span>catch(e){if(String(e&amp;&amp;e.message).indexOf("409")&lt;0)throw e}</p>
+<p class="p1"><span class="Apple-converted-space">    </span>}</p>
+<p class="p1"><span class="Apple-converted-space">    </span>S.wlJoined=true;ls("jr_wl_"+S.me,"1");closeWaitlist();render();</p>
+<p class="p1"><span class="Apple-converted-space">  </span>}catch(e){$("#wlerr").textContent="Couldn’t sign up ("+((e&amp;&amp;e.message)||"error")+")"}</p>
+<p class="p1"><span class="Apple-converted-space">  </span>b.disabled=false;</p>
+<p class="p1">};</p>
+<p class="p2"><br></p>
+<p class="p1">/* ---- Joke Rater / Question Rater mode ---- */</p>
+<p class="p1">S.q=ls("jr_theme")==="question";</p>
+<p class="p1">function applyMode(){</p>
+<p class="p1"><span class="Apple-converted-space">  </span>document.documentElement.setAttribute("data-mode",S.q?"question":"joke");</p>
+<p class="p1"><span class="Apple-converted-space">  </span>$("#ttl").textContent=S.q?"Poll Mode":"Joke Mode";</p>
+<p class="p1"><span class="Apple-converted-space">  </span>$("#modeBtn").textContent=S.q?"Joke Mode":"Poll Mode";</p>
+<p class="p1"><span class="Apple-converted-space">  </span>$("#nC").textContent=S.q?"Asker":"Comedian";</p>
+<p class="p1"><span class="Apple-converted-space">  </span>$("#nR").textContent=S.q?"Replier":"Rater";</p>
+<p class="p1"><span class="Apple-converted-space">  </span>$("#nL").textContent=S.q?"Top Askers":"Leaderboard";</p>
+<p class="p1"><span class="Apple-converted-space">  </span>document.title=S.q?"Poll Mode":"Joke Mode";</p>
+<p class="p1"><span class="Apple-converted-space">  </span>document.querySelector("nav").classList.toggle("q",!!S.q);</p>
+<p class="p1">}</p>
+<p class="p1">$("#modeBtn").onclick=function(){S.q=!S.q;ls("jr_theme",S.q?"question":"joke");applyMode();S.lbAt=0;S.lb=null;S.lbErr=null;render()};</p>
+<p class="p2"><br></p>
+<p class="p1">/* ---- nav ---- */</p>
+<p class="p1">function render(){</p>
+<p class="p1"><span class="Apple-converted-space">  </span>if(S.remote&amp;&amp;!S.authed){document.body.classList.add("authing");viewAuth();return}</p>
+<p class="p1"><span class="Apple-converted-space">  </span>document.body.classList.remove("authing");</p>
+<p class="p1"><span class="Apple-converted-space">  </span>var lbOn=leaderboardOn();</p>
+<p class="p1"><span class="Apple-converted-space">  </span>$("#nL").style.display=lbOn?"":"none";</p>
+<p class="p1"><span class="Apple-converted-space">  </span>document.querySelector("nav").classList.toggle("three",lbOn);</p>
+<p class="p1"><span class="Apple-converted-space">  </span>if(!lbOn&amp;&amp;S.mode==="leaders")S.mode="rater";</p>
+<p class="p1"><span class="Apple-converted-space">  </span>$("#nC").classList.toggle("on",S.mode==="comedian");</p>
+<p class="p1"><span class="Apple-converted-space">  </span>$("#nR").classList.toggle("on",S.mode==="rater");</p>
+<p class="p1"><span class="Apple-converted-space">  </span>$("#nL").classList.toggle("on",S.mode==="leaders");</p>
+<p class="p1"><span class="Apple-converted-space">  </span>if(S.mode==="comedian"){$("#foot").innerHTML="";viewComedian()}</p>
+<p class="p1"><span class="Apple-converted-space">  </span>else if(S.mode==="leaders")viewLeaders();</p>
+<p class="p1"><span class="Apple-converted-space">  </span>else viewRater();</p>
+<p class="p1">}</p>
+<p class="p1">$("#nC").onclick=function(){S.mode="comedian";render()};</p>
+<p class="p1">$("#nR").onclick=function(){S.mode="rater";render()};</p>
+<p class="p1">$("#nL").onclick=function(){S.mode="leaders";S.lbAt=0;render()};</p>
+<p class="p1">$("#foot").addEventListener("click",function(e){if(e.target.id==="tb"){S.test=!S.test;render()}});</p>
+<p class="p1">applyMode();render();init();</p>
+<p class="p1">})();</p>
+<p class="p1">&lt;/script&gt;</p>
+<p class="p1">&lt;/body&gt;</p>
+<p class="p1">&lt;/html&gt;</p>
 </body>
 </html>
