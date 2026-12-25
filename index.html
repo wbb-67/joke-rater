@@ -54,9 +54,8 @@ textarea:focus{border-color:var(--orange)}
 .wrap{position:relative}
 #jt{border:0;background:transparent;text-align:center;font-size:24px;padding:calc(21vh - 14px) 8px 16px;caret-color:var(--red);min-height:42vh}
 #jt.e{caret-color:transparent}
-.cur{position:absolute;left:50%;top:calc(21vh - 14px);width:3px;height:32px;margin-left:-1px;background:var(--red);border-radius:2px;animation:bl 1s steps(1) infinite;pointer-events:none}
+.cur{position:absolute;left:50%;top:calc(21vh - 14px);width:3px;height:32px;margin-left:-1px;background:var(--red);border-radius:2px;pointer-events:none}
 .cur.hide{display:none}
-@keyframes bl{50%{opacity:0}}
 .go{display:block;width:100%;margin-top:10px;background:var(--grad);color:#fff;border:0;padding:14px;border-radius:999px;font:800 16px "Trebuchet MS","Segoe UI",system-ui,sans-serif;cursor:pointer;box-shadow:var(--shadow)}
 .go:disabled{opacity:.5}
 h2{font-size:14px;letter-spacing:1px;text-transform:uppercase;color:var(--muted);margin:24px 0 10px}
@@ -520,6 +519,7 @@ function viewLeaders(){
 }
 
 /* ---- Comedian ---- */
+function touchDevice(){try{return window.matchMedia("(pointer:coarse)").matches}catch(e){return false}}
 function viewComedian(){
   var mine=pool().filter(function(j){return j.uid===S.me});
   var h='<div class="wrap"><textarea id="jt" maxlength="400" aria-label="Joke">'+esc(S.draft)+'</textarea><div class="cur" id="cur"></div><div class="wlmid" id="wlmid">'+waitlistHtml()+'</div></div><button class="go" id="go">Post</button><div class="err" id="err"></div><h2>History</h2>';
@@ -543,9 +543,9 @@ function viewComedian(){
   }});
   var jt=$("#jt"),cur=$("#cur");
   function sync(){cur.classList.toggle("hide",jt.value.length>0);jt.classList.toggle("e",!jt.value.length);var wm=$("#wlmid");if(wm)wm.style.display=jt.value.length?"none":""}
-  jt.oninput=function(){S.draft=jt.value;sync();$("#err").textContent=""};sync();jt.focus();
+  jt.oninput=function(){S.draft=jt.value;sync();$("#err").textContent=""};sync();if(!touchDevice())jt.focus(); /* on phones the keyboard stays closed until you tap the text area */
   $("#go").onclick=async function(){
-    var t=jt.value.trim();if(t.length<3){jt.focus();return}
+    var t=jt.value.trim();if(t.length<3){if(!touchDevice())jt.focus();return}
     var bad=null;try{bad=check(t)}catch(x){}
     if(bad){$("#err").textContent=bad;return}
     var b=$("#go");b.disabled=true;$("#err").textContent="";
