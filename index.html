@@ -159,9 +159,9 @@ function myVotes(){return S.votes[S.me]||{}}
 function stats(id){var f=0,n=0;for(var u in S.votes){var v=S.votes[u][id];if(v===1)f++;else if(v===0)n++}return{f:f,n:n,t:f+n}}
 
 var CFG={URL:"https://clvlhckmdyshdovouxus.supabase.co",KEY:"sb_publishable_kwGKSuyy4xOn-tMDsx0m0A_FNslTmAK"}; /* paste your Supabase Project URL and anon key here to share jokes between everyone */
-/* Leaderboard tab. false = hidden from everyone. Set to true when you are ready to release it.
-   To preview it only in your own browser while it is hidden, open the site with ?leaderboard=1
-   (and ?leaderboard=0 to turn the preview off). */
+/* Leaderboard tab. true = shown to everyone (the default). Set it to false to hide it again.
+   While it is false, you can still preview it only in your own browser by opening the site
+   with ?leaderboard=1 (and ?leaderboard=0 to turn that preview off). */
 var FEATURES={leaderboard:true,waitlist:true}; /* waitlist:false hides the waitlist button */
 (function(){try{var q=new URLSearchParams(location.search).get("leaderboard");if(q==="1")localStorage.setItem("jr_lb","1");if(q==="0")localStorage.removeItem("jr_lb")}catch(e){}})();
 function leaderboardOn(){return !!FEATURES.leaderboard||ls("jr_lb")==="1"}
@@ -493,14 +493,14 @@ function viewLeaders(){
   $("#foot").innerHTML="";
   var kk=kindNow();
   if(S.lbKind!==kk){S.lb=null;S.lbErr=null}
-  var fresh=S.lb&&Date.now()-S.lbAt<30000;
+  var fresh=(S.lb||S.lbErr)&&Date.now()-S.lbAt<30000; /* a recent failure also counts, so errors are not retried in a loop */
   if(!fresh&&!S.lbBusy&&S.remote){
     S.lbBusy=true;
     var lbCall=function(a){return api("POST","rpc/get_leaderboard",JSON.stringify(a))};
     lbCall({kind_filter:kk})
       .catch(function(e){if(kk==="joke"&&/404|PGRST202/.test(String(e&&e.message)))return lbCall({});throw e}) /* older database function */
       .then(function(r){S.lb=r||[];S.lbKind=kk;S.lbErr=null;S.lbAt=Date.now()})
-      .catch(function(e){S.lbErr=/404|PGRST202/.test(String(e&&e.message))?"setup":"error";S.lbAt=Date.now()})
+      .catch(function(e){S.lbErr=/404|PGRST202/.test(String(e&&e.message))?"setup":"error";S.lbKind=kk;S.lbAt=Date.now()})
       .then(function(){S.lbBusy=false;if(S.mode==="leaders")render()});
   }
   var h='<div class="lb"><h2>'+(S.q?"Top askers":"Top comedians")+'</h2>';
@@ -565,9 +565,9 @@ function viewRater(){
   if(!S.loaded){main.innerHTML='<div class="empty">⏳</div>';return}
   if(!deck.length){main.innerHTML='<div class="empty">'+waitlistHtml()+'</div>';bindWaitlist();return}
   var top=deck[0],next=deck[1];
-  main.innerHTML='<p class="help" style="margin:0 0 12px">Swipe right if it made you laugh. Left if it didn’t.</p><div class="deck">'+(next?'<div class="card back"><div class="txt">'+esc(next.text)+'</div></div>':"")+
+  main.innerHTML='<div class="deck">'+(next?'<div class="card back"><div class="txt">'+esc(next.text)+'</div></div>':"")+
     '<div class="card" id="card"><span class="stamp l">NOPE</span><span class="stamp r">LOL</span><div class="txt">'+esc(top.text)+'</div></div></div>'+
-    '<div class="btns"><button class="no" id="bNo" aria-label="Not funny">😐</button><button class="yes" id="bYes" aria-label="Funny">😂</button></div>'+quick;
+    '<div class="btns"><button class="no" id="bNo" aria-label="'+(S.q?"No":"Not funny")+'">'+(S.q?"❌":"😐")+'</button><button class="yes" id="bYes" aria-label="'+(S.q?"Yes":"Funny")+'">'+(S.q?"✅":"😂")+'</button></div>'+quick;
   $("#qb").onclick=openSheet;
   var card=$("#card"),sl=card.querySelector(".l"),sr=card.querySelector(".r"),sx=0,dx=0,drag=false;
   function setX(x){card.style.transform="translateX("+x+"px) rotate("+(x/18)+"deg)";sr.style.opacity=Math.max(0,Math.min(1,x/90));sl.style.opacity=Math.max(0,Math.min(1,-x/90))}
